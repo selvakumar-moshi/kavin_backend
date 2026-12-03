@@ -163,13 +163,18 @@ namespace LearningBackendAPI.Services
             if (!string.IsNullOrWhiteSpace(request.NotificationType))
             {
                 type = Constants.NotificationTypes.Normalize(request.NotificationType)
-                    ?? throw new InvalidOperationException("Notification type must be \"Flash Notification\" or \"Job Notification\"");
+                    ?? throw new InvalidOperationException(Constants.NotificationTypes.InvalidTypeMessage);
             }
 
             // Job Notifications use startDate / endDate; Flash Notifications use pushStartDate / pushEndDate. The other pair is ignored.
             var isJob = type == Constants.NotificationTypes.Job;
+            var isAgency = type == Constants.NotificationTypes.Agency;
             EnsureValidDateRange(isJob ? request.StartDate : null, isJob ? request.EndDate : null);
             ValidateAttachment(request.File);
+            if (isAgency)
+            {
+                ValidateAgency(request.File);
+            }
 
             var notification = new Notification
             {
@@ -179,15 +184,15 @@ namespace LearningBackendAPI.Services
                 NotificationType = type,
                 StartDate = isJob ? request.StartDate : null,
                 EndDate = isJob ? request.EndDate : null,
-                PushStartDate = isJob ? null : ToUtc(request.PushStartDate),
-                PushEndDate = isJob ? null : ToUtc(request.PushEndDate),
+                PushStartDate = isJob || isAgency ? null : ToUtc(request.PushStartDate),
+                PushEndDate = isJob || isAgency ? null : ToUtc(request.PushEndDate),
                 CreatedAt = DateTime.UtcNow
             };
             EnsureValidPushWindow(notification.PushStartDate, notification.PushEndDate);
 
-            if (type == Constants.NotificationTypes.Job)
+            if (type != Constants.NotificationTypes.Flash)
             {
-                // A Job Notification always goes to everyone: courseType, audienceType, courseId, batchId and users are ignored
+                // A Job or Agency Notification always goes to everyone: courseType, audienceType, courseId, batchId and users are ignored
                 ApplyAudience(notification, Constants.NotificationAudiences.All, null, null, null);
             }
             else
@@ -267,7 +272,7 @@ namespace LearningBackendAPI.Services
                 var type = Constants.NotificationTypes.Normalize(request.NotificationType);
                 if (type == null)
                 {
-                    throw new InvalidOperationException("Notification type must be \"Flash Notification\" or \"Job Notification\"");
+                    throw new InvalidOperationException(Constants.NotificationTypes.InvalidTypeMessage);
                 }
                 typeChanged = Constants.NotificationTypes.Normalize(notification.NotificationType) != type;
                 notification.NotificationType = type;
@@ -275,7 +280,15 @@ namespace LearningBackendAPI.Services
 
             // Job Notifications use startDate / endDate; Flash Notifications use pushStartDate / pushEndDate. The other pair is ignored
             // (and cleared when the notification changes type).
-            if (notification.NotificationType == Constants.NotificationTypes.Job)
+            if (notification.NotificationType == Constants.NotificationTypes.Agency)
+            {
+                // An Agency Notification has no dates
+                notification.StartDate = null;
+                notification.EndDate = null;
+                notification.PushStartDate = null;
+                notification.PushEndDate = null;
+            }
+            else if (notification.NotificationType == Constants.NotificationTypes.Job)
             {
                 notification.PushStartDate = null;
                 notification.PushEndDate = null;
@@ -308,6 +321,11 @@ namespace LearningBackendAPI.Services
             EnsureValidDateRange(notification.StartDate, notification.EndDate);
             EnsureValidPushWindow(notification.PushStartDate, notification.PushEndDate);
             ValidateAttachment(request.File);
+
+            if (notification.NotificationType == Constants.NotificationTypes.Agency)
+            {
+                ValidateAgency(request.File, HasFile(request.File) ? null : notification.AttachmentName);
+            }
 
             // A Job Notification always goes to everyone; courseType / audience / users only apply to Flash Notifications.
             var audienceType = request.AudienceType;
@@ -414,6 +432,18 @@ namespace LearningBackendAPI.Services
         }
 
         private static bool HasFile(IFormFile? file) => file != null && file.Length > 0;
+
+        private static readonly string[] LogoExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
+
+        // Every Agency Notification field is optional; the only rule is that a logo, when there is one, is an image
+        private static void ValidateAgency(IFormFile? file, string? existingLogoName = null)
+        {
+            var logoName = HasFile(file) ? file!.FileName : existingLogoName;
+            if (!string.IsNullOrEmpty(logoName) && !LogoExtensions.Contains(Path.GetExtension(logoName).ToLowerInvariant()))
+            {
+                throw new InvalidOperationException("Logo must be a JPG, PNG or WEBP image");
+            }
+        }
 
         private static void ValidateAttachment(IFormFile? file)
         {
@@ -586,10 +616,11 @@ namespace LearningBackendAPI.Services
                 notifications.ForEach(HidePushDetails);
             }
 
-            if (!string.IsNullOrWhiteSpace(notificationType))
+            // Left out, empty or "all" = every type
+            if (!string.IsNullOrWhiteSpace(notificationType) && !notificationType.Trim().Equals("all", StringComparison.OrdinalIgnoreCase))
             {
                 var type = Constants.NotificationTypes.Normalize(notificationType)
-                    ?? throw new InvalidOperationException("Notification type must be \"Flash Notification\" or \"Job Notification\"");
+                    ?? throw new InvalidOperationException(Constants.NotificationTypes.InvalidTypeMessage);
                 notifications = notifications.Where(n => Constants.NotificationTypes.Normalize(n.NotificationType) == type).ToList();
             }
 

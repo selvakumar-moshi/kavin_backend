@@ -12,6 +12,8 @@ namespace LearningBackendAPI.Services
         private readonly IUserRepository _userRepository;
         private readonly IFileStorageService _fileStorageService;
         private readonly IEnrollmentRepository _enrollmentRepository;
+        private readonly IExcelExportService _excelExportService;
+        private readonly IPushNotifier _pushNotifier;
 
         private const long MaxScreenshotSizeInBytes = 5 * 1024 * 1024; // 5 MB
         // Kept apart from the course payment screenshots (coaching/payment) so the two never overwrite each other
@@ -22,8 +24,12 @@ namespace LearningBackendAPI.Services
             IFolderService folderService,
             IUserRepository userRepository,
             IFileStorageService fileStorageService,
-            IEnrollmentRepository enrollmentRepository)
+            IEnrollmentRepository enrollmentRepository,
+            IExcelExportService excelExportService,
+            IPushNotifier pushNotifier)
         {
+            _pushNotifier = pushNotifier;
+            _excelExportService = excelExportService;
             _enrollmentRepository = enrollmentRepository;
             _repository = repository;
             _folderService = folderService;
@@ -166,13 +172,22 @@ namespace LearningBackendAPI.Services
                 // Already verified: nothing to pay again, and a late upload never takes access away
                 throw new InvalidOperationException("Payment is already verified for this plan");
             }
+            // The fee is fixed once the first payment is in (a later plan price change doesn't move the goalposts)
+            if (payment != null && payment.Payments.Count > 0 && payment.Amount > 0 && payment.Amount - payment.PaidAmount <= 0)
+            {
+                throw new InvalidOperationException("Your full payment has already been submitted. No further payment is needed - the Admin will review it.");
+            }
 
             var user = await _userRepository.GetByIdAsync(userId)
                 ?? throw new KeyNotFoundException(Constants.Messages.UserNotFound);
 
             // A transaction ID that is sent must not belong to any other payment (course or syllabus wise)
-            var reference = string.IsNullOrWhiteSpace(request.TransactionReference) ? null : request.TransactionReference.Trim().ToUpperInvariant();
-            if (reference != null)
+            // Required, 6-35 letters or digits (UPI reference / UTR), stored in upper case - same as a course payment
+            var reference = (request.TransactionReference ?? "").Trim().ToUpperInvariant();
+            if (reference.Length < 6 || reference.Length > 35 || !reference.All(char.IsLetterOrDigit))
+            {
+                throw new InvalidOperationException(Constants.Messages.TransactionReferenceInvalid);
+            }
             {
                 var courseOwner = await _enrollmentRepository.GetByTransactionReferenceAsync(reference);
                 var syllabusOwner = await _repository.GetPaymentByTransactionReferenceAsync(reference);
@@ -180,27 +195,64 @@ namespace LearningBackendAPI.Services
                 {
                     throw new InvalidOperationException(Constants.Messages.TransactionReferenceInUse);
                 }
+                // The same payment can't be added twice (it would be counted twice); a rejected one can be sent again
+                if (payment != null && payment.Payments.Any(p => p.Counted && p.TransactionReference == reference))
+                {
+                    throw new InvalidOperationException(Constants.Messages.TransactionReferenceInUse);
+                }
             }
 
-            // Named after the student (plus application no.), e.g. Ajith_kumar_RSK-1004_<planId>.png
+            if (request.Amount == null || request.Amount <= 0)
+            {
+                throw new InvalidOperationException("Enter the amount paid, as shown in the screenshot");
+            }
+            var paidAmount = Math.Round(request.Amount.Value, 2, MidpointRounding.AwayFromZero);
+
+            DateTime? paidOn = null;
+            if (request.TransactionDate.HasValue)
+            {
+                var value = request.TransactionDate.Value;
+                paidOn = value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
+                if (paidOn > DateTime.UtcNow.AddDays(1))
+                {
+                    throw new InvalidOperationException("The transaction date can't be in the future");
+                }
+            }
+
+            // Named after the student (plus application no.), one file per payment so a later upload never overwrites an earlier one,
+            // e.g. Ajith_kumar_RSK-1004_<planId>_1.png
+            var count = payment?.Payments.Count ?? 0;
             var rawName = $"{user.FirstName}_{user.LastName}_{user.ApplicationNo}_{plan.Id}".Trim('_');
             var safeName = new string(rawName.Select(c => char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_').ToArray());
-            var oldKey = payment?.PaymentScreenshotKey;
-            var (url, key) = await _fileStorageService.UploadImageAsync(file, PaymentFolder, $"{safeName}{extension}");
+            // A payment from before payments were listed has one screenshot that this upload replaces
+            var oldKey = count == 0 ? payment?.PaymentScreenshotKey : null;
+            var (url, key) = await _fileStorageService.UploadImageAsync(file, PaymentFolder, $"{safeName}_{count + 1}{extension}");
 
             var isNew = payment == null;
             payment ??= new SyllabusWisePayment { UserId = userId, PlanId = plan.Id };
-            // The plan's current title, amount and folder are copied now, so later plan edits don't rewrite what was paid
-            payment.PlanTitle = plan.Title;
-            payment.Amount = plan.Amount;
-            payment.FolderId = plan.FolderId;
+            if (payment.Payments.Count == 0)
+            {
+                // The plan's current title, amount and folder are copied now, so later plan edits don't rewrite what was paid
+                payment.PlanTitle = plan.Title;
+                payment.Amount = plan.Amount;
+                payment.FolderId = plan.FolderId;
+            }
+            var uploadedAt = DateTime.UtcNow;
+            payment.Payments.Add(new EnrollmentPayment
+            {
+                Amount = paidAmount,
+                TransactionReference = reference,
+                TransactionDate = paidOn,
+                Screenshot = url,
+                ScreenshotKey = key,
+                UploadedAt = uploadedAt
+            });
             payment.PaymentMethod = string.IsNullOrWhiteSpace(request.PaymentMethod) ? payment.PaymentMethod : request.PaymentMethod.Trim();
-            payment.TransactionReference = reference ?? payment.TransactionReference;
+            payment.TransactionReference = reference;
             payment.PaymentScreenshot = url;
             payment.PaymentScreenshotKey = key;
-            var uploadedAt = DateTime.UtcNow;
             payment.PaymentUploadedAt = uploadedAt;
-            // New, or re-submitted after a rejection: goes to the admin's review queue
+            // New, or sent again after a rejection: goes to the admin's review queue
             payment.PaymentStatus = Constants.PaymentStatuses.Pending;
             payment.VerifiedAt = null;
             payment.VerifiedByAdminId = null;
@@ -243,17 +295,116 @@ namespace LearningBackendAPI.Services
         public async Task<List<SyllabusWisePaymentDto>> GetPaymentsAsync(string? userId)
             => (await _repository.GetPaymentsAsync(userId)).Select(ToDto).ToList();
 
+        public async Task<(byte[] Content, string FileName)> ExportPaymentsAsync()
+        {
+            var payments = await _repository.GetPaymentsAsync();
+            var users = (await _userRepository.GetAllByRoleAsync(Constants.Roles.User)).ToDictionary(u => u.Id);
+
+            var rows = new List<SyllabusWisePaymentReportRow>();
+            foreach (var payment in payments)
+            {
+                // A deleted student has no details to show, so the payment is left out
+                if (!users.TryGetValue(payment.UserId, out var user)) continue;
+                rows.Add(new SyllabusWisePaymentReportRow
+                {
+                    ApplicationNo = user.ApplicationNo,
+                    FirstName = user.FirstName,
+                    LastName = user.LastName,
+                    District = user.District,
+                    Email = user.Email,
+                    PhoneNumber = user.PhoneNumber ?? "",
+                    SyllabusName = payment.PlanTitle,
+                    Status = payment.PaymentStatus,
+                    Amount = payment.Amount,
+                    PaidAmount = payment.PaidAmount,
+                    TransactionReference = AllReferences(payment)
+                });
+            }
+
+            return (_excelExportService.GenerateSyllabusWisePaymentsExcel(rows), $"SyllabusWise_{DateTime.UtcNow:yyyyMMdd_HHmm}.xlsx");
+        }
+
         public async Task<SyllabusWisePaymentDto> UpdatePaymentStatusAsync(string id, SyllabusWisePaymentStatusRequest request, string? adminUserId = null)
         {
             var payment = await _repository.GetPaymentByIdAsync(id)
                 ?? throw new KeyNotFoundException("Payment not found");
 
-            payment.PaymentStatus = Constants.PaymentStatuses.Normalize(request.PaymentStatus);
+            var status = Constants.PaymentStatuses.Normalize(request.PaymentStatus);
+
+            // A student who paid in parts can only be verified once what they uploaded adds up to the plan's fee
+            if (status == Constants.PaymentStatuses.Verified && payment.Payments.Count > 0 && payment.Amount - payment.PaidAmount > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Only {payment.PaidAmount:0.##} of {payment.Amount:0.##} has been paid - {payment.Amount - payment.PaidAmount:0.##} is still pending, so this can't be verified yet");
+            }
+
+            // Status and amounts are independent: rejecting keeps every payment (a fully paid one rejected by mistake can still be
+            // verified). A payment is dropped only when named (paymentId - e.g. a wrong screenshot). Undoing a rejection
+            // (Rejected -> Pending) brings back the payment dropped last.
+            if (status == Constants.PaymentStatuses.Rejected)
+            {
+                if (!string.IsNullOrWhiteSpace(request.PaymentId))
+                {
+                    var target = payment.Payments.FirstOrDefault(p => p.PaymentId == request.PaymentId.Trim())
+                        ?? throw new InvalidOperationException("Payment not found on this plan payment");
+                    if (target.Counted)
+                    {
+                        target.Counted = false;
+                        target.RejectedAt = DateTime.UtcNow;
+                    }
+                }
+            }
+            else if (status == Constants.PaymentStatuses.Pending && payment.PaymentStatus == Constants.PaymentStatuses.Rejected)
+            {
+                var last = payment.Payments.Where(p => p.RejectedAt.HasValue).OrderByDescending(p => p.RejectedAt).FirstOrDefault();
+                if (last != null)
+                {
+                    last.Counted = true;
+                    last.RejectedAt = null;
+                }
+            }
+
+            var previousStatus = payment.PaymentStatus;
+            payment.PaymentStatus = status;
             var verified = payment.PaymentStatus == Constants.PaymentStatuses.Verified;
             payment.VerifiedAt = verified ? DateTime.UtcNow : null;
             payment.VerifiedByAdminId = verified ? adminUserId : null;
             await _repository.UpdatePaymentAsync(payment);
-            return ToDto(payment);
+
+            // Tell the student now, like course payments: Rejected every time (another payment can be rejected while the status stays
+            // Rejected), Verified only when the status actually changed. Pending has no push. sendPush = false turns it off.
+            var dto = ToDto(payment);
+            var hasPush = status == Constants.PaymentStatuses.Rejected ||
+                (status == Constants.PaymentStatuses.Verified && previousStatus != status);
+            dto.SendPush = request.SendPush != false;
+            dto.PushStatus = Constants.PushStatuses.None;
+            if (hasPush && request.SendPush != false)
+            {
+                (dto.PushStatus, dto.PushMessage) = await NotifyStatusAsync(payment, status);
+            }
+            else if (request.SendPush == false)
+            {
+                dto.PushMessage = "Skipped: sendPush was false";
+            }
+            else
+            {
+                dto.PushMessage = "No push for this status change";
+            }
+            return dto;
+        }
+
+        private Task<(string Status, string? Message)> NotifyStatusAsync(SyllabusWisePayment payment, string status)
+        {
+            var (title, body) = status == Constants.PaymentStatuses.Verified
+                ? ("Payment verified", $"Your payment for {payment.PlanTitle} is verified. You now have access to the syllabus materials.")
+                : ("Payment rejected", payment.PaymentMessage);
+            return _pushNotifier.SendAsync(new[] { payment.UserId }, title, body, new Dictionary<string, string>
+            {
+                ["type"] = "syllabusWisePaymentStatus",
+                ["paymentId"] = payment.Id,
+                ["planId"] = payment.PlanId,
+                ["status"] = status
+            });
         }
 
         // The plan the payment is for; planId can be left out while there is only one plan
@@ -274,6 +425,12 @@ namespace LearningBackendAPI.Services
             };
         }
 
+        // Every payment's reference (the latest one for a payment from before payments were listed)
+        public static string? AllReferences(SyllabusWisePayment payment)
+            => payment.Payments.Count > 0
+                ? string.Join(", ", payment.Payments.Where(p => p.Counted && !string.IsNullOrEmpty(p.TransactionReference)).Select(p => p.TransactionReference))
+                : payment.TransactionReference;
+
         public static SyllabusWisePaymentDto ToDto(SyllabusWisePayment payment) => new()
         {
             PaymentId = payment.Id,
@@ -282,6 +439,12 @@ namespace LearningBackendAPI.Services
             PlanTitle = payment.PlanTitle,
             FolderId = payment.FolderId,
             Amount = payment.Amount,
+            PaidAmount = payment.PaidAmount,
+            PendingAmount = payment.PendingAmount,
+            ExcessAmount = payment.ExcessAmount,
+            PaymentState = payment.PaymentState,
+            PaymentMessage = payment.PaymentMessage,
+            Payments = payment.Payments.OrderBy(p => p.UploadedAt).ToList(),
             PaymentMethod = payment.PaymentMethod,
             TransactionReference = payment.TransactionReference,
             PaymentScreenshot = payment.PaymentScreenshot,

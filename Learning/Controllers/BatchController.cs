@@ -25,8 +25,8 @@ namespace LearningBackendAPI.Controllers
         }
 
         /// <summary>
-        /// Create a new batch mapped to a course (Admin only). Form data: title, courseId, batchFrom, batchTo, description?,
-        /// whatsAppLink?, telegramLink?, file? (optional PDF, max 10 MB, returned as pdfUrl / pdfName).
+        /// Create a new batch mapped to a course (Admin only). Form data: title, courseId, batchFrom, batchTo, expireAt?, description?,
+        /// sendPush? (true pushes "new batch available" to every student), whatsAppLink?, telegramLink?, file? (optional PDF, max 10 MB, returned as pdfUrl / pdfName).
         /// </summary>
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
@@ -48,6 +48,7 @@ namespace LearningBackendAPI.Controllers
         /// <summary>
         /// Update a batch (Admin only). Form data like create, only what is sent changes: a new file replaces the PDF,
         /// removeFile=true deletes it.
+        /// sendPush=true pushes the students enrolled in the batch; the response shows sendPush, pushStatus and pushMessage.
         /// </summary>
         [HttpPut("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]

@@ -12,6 +12,8 @@ namespace LearningBackendAPI.DTOs
         public string Status { get; set; } = "";
         // What the batch was bought for, and the payment's transaction reference
         public decimal Amount { get; set; }
+        // Uploaded so far (TransactionReference below then lists every payment's reference, comma separated)
+        public decimal PaidAmount { get; set; }
         public string? TransactionReference { get; set; }
     }
 }

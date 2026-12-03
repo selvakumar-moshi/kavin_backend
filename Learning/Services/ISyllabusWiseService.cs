@@ -16,6 +16,8 @@ namespace LearningBackendAPI.Services
         /// <summary>The folders (with everything nested below) the student's verified payments unlock.</summary>
         Task<SyllabusAccess> GetAccessAsync(string userId);
         Task<List<SyllabusWisePaymentDto>> GetPaymentsAsync(string? userId);
+        /// <summary>Every payment as an Excel file with the student's details.</summary>
+        Task<(byte[] Content, string FileName)> ExportPaymentsAsync();
         Task<SyllabusWisePaymentDto> UpdatePaymentStatusAsync(string id, SyllabusWisePaymentStatusRequest request, string? adminUserId = null);
     }
 }

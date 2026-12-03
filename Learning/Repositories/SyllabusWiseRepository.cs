@@ -68,7 +68,9 @@ namespace LearningBackendAPI.Repositories
         }
 
         public async Task<SyllabusWisePayment?> GetPaymentByTransactionReferenceAsync(string transactionReference)
-            => await _payments.Find(p => p.TransactionReference == transactionReference).FirstOrDefaultAsync();
+            => await _payments.Find(Builders<SyllabusWisePayment>.Filter.Or(
+                Builders<SyllabusWisePayment>.Filter.Eq(p => p.TransactionReference, transactionReference),
+                Builders<SyllabusWisePayment>.Filter.ElemMatch(p => p.Payments, e => e.TransactionReference == transactionReference))).FirstOrDefaultAsync();
 
         public async Task<List<SyllabusWisePayment>> GetVerifiedPaymentsAsync(string userId)
             => await _payments.Find(p => p.UserId == userId && p.PaymentStatus == Constants.PaymentStatuses.Verified).ToListAsync();

@@ -8,9 +8,13 @@ namespace LearningBackendAPI.Services
     public class CourseService : ICourseService
     {
         private readonly ICourseRepository _courseRepository;
+        private readonly IPushNotifier _pushNotifier;
+        private readonly IEnrollmentRepository _enrollmentRepository;
 
-        public CourseService(ICourseRepository courseRepository)
+        public CourseService(ICourseRepository courseRepository, IPushNotifier pushNotifier, IEnrollmentRepository enrollmentRepository)
         {
+            _enrollmentRepository = enrollmentRepository;
+            _pushNotifier = pushNotifier;
             _courseRepository = courseRepository;
         }
 
@@ -49,7 +53,17 @@ namespace LearningBackendAPI.Services
                 CreatedAt = DateTime.UtcNow
             };
 
-            return await _courseRepository.CreateAsync(course);
+            var created = await _courseRepository.CreateAsync(course);
+
+            created.SendPush = request.SendPush == true;
+            created.PushStatus = Constants.PushStatuses.None;
+            if (request.SendPush == true)
+            {
+                (created.PushStatus, created.PushMessage) = await _pushNotifier.SendAsync(null, "New course available",
+                    $"{created.CourseName} is now available. Open the app to enroll.",
+                    new Dictionary<string, string> { ["type"] = "newCourse", ["courseId"] = created.Id });
+            }
+            return created;
         }
 
         // 0 = Free course, 1 or more = Paid course. Nothing in between (e.g. 0.5) and nothing negative.
@@ -118,6 +132,26 @@ namespace LearningBackendAPI.Services
 
             existingCourse.UpdatedAt = DateTime.UtcNow;
             await _courseRepository.UpdateAsync(id, existingCourse);
+
+            existingCourse.SendPush = request.SendPush == true;
+            existingCourse.PushStatus = Constants.PushStatuses.None;
+            if (request.SendPush == true)
+            {
+                // The students in this course (anyone not dropped)
+                var studentIds = (await _enrollmentRepository.GetByCourseIdAsync(existingCourse.Id))
+                    .Where(e => e.Status != Constants.EnrollmentStatuses.Dropped)
+                    .Select(e => e.UserId).Distinct().ToList();
+                if (studentIds.Count == 0)
+                {
+                    existingCourse.PushMessage = "No students are enrolled in this course yet";
+                }
+                else
+                {
+                    (existingCourse.PushStatus, existingCourse.PushMessage) = await _pushNotifier.SendAsync(studentIds, "Course updated",
+                        $"{existingCourse.CourseName} has been updated. Open the app to see the details.",
+                        new Dictionary<string, string> { ["type"] = "courseUpdated", ["courseId"] = existingCourse.Id });
+                }
+            }
             return existingCourse;
         }
 

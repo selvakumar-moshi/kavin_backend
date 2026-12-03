@@ -2,7 +2,7 @@ namespace LearningBackendAPI.DTOs
 {
     public class NotificationSearchRequest
     {
-        // Optional: only "Flash Notification" or only "Job Notification"
+        // Optional: "all" (or left out) returns every type; or only "Flash Notification", "Job Notification" or "Agency Notification"
         public string? NotificationType { get; set; }
         public string? SearchTerm { get; set; }
         public Dictionary<string, string>? GlobalFilter { get; set; }

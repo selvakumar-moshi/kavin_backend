@@ -1,3 +1,5 @@
+using LearningBackendAPI.Models;
+
 namespace LearningBackendAPI.DTOs
 {
     public class SyllabusWisePlanRequest
@@ -19,13 +21,24 @@ namespace LearningBackendAPI.DTOs
         // GPay / PhonePe / UPI screenshot (JPG, PNG or WEBP, up to 5 MB)
         public IFormFile? File { get; set; }
         public string? PaymentMethod { get; set; }
+        // Required: the UPI transaction ID / UTR shown in the payment app (6-35 letters or digits). An ID already used for another payment is refused.
         public string? TransactionReference { get; set; }
+        // Required: the amount shown in this screenshot (read with ML Kit). A student paying in parts uploads one screenshot per
+        // payment; the admin can only verify once the amounts add up to the plan's fee.
+        public decimal? Amount { get; set; }
+        // The date and time shown in the screenshot (send an ISO time, with an offset such as +05:30 if you have it)
+        public DateTime? TransactionDate { get; set; }
     }
 
     // PUT /api/SyllabusWise/payments/{id}/status - admin
     public class SyllabusWisePaymentStatusRequest
     {
         public string? PaymentStatus { get; set; }
+        // Rejected only: a payment to drop because it is wrong (a paymentId from the payment's payments list). Left out, every
+        // payment keeps counting and the student pays the pending balance.
+        public string? PaymentId { get; set; }
+        // Push the student the result (Verified / Rejected). Left out means send; false turns it off.
+        public bool? SendPush { get; set; }
     }
 
     public class SyllabusWisePaymentDto
@@ -35,12 +48,32 @@ namespace LearningBackendAPI.DTOs
         public string PlanId { get; set; } = string.Empty;
         public string PlanTitle { get; set; } = string.Empty;
         public string? FolderId { get; set; }
+        // The plan's fee
         public decimal Amount { get; set; }
+        public decimal PaidAmount { get; set; }
+        public decimal PendingAmount { get; set; }
+        public decimal ExcessAmount { get; set; }
+        // UnderReview, BalanceDue, RejectedFullyPaid or Completed, and the message to show the student for it
+        public string PaymentState { get; set; } = string.Empty;
+        public string PaymentMessage { get; set; } = string.Empty;
+        // Every payment the student submitted, oldest first, including rejected ones (counted = false)
+        public List<EnrollmentPayment> Payments { get; set; } = new();
         public string? PaymentMethod { get; set; }
         public string? TransactionReference { get; set; }
         public string? PaymentScreenshot { get; set; }
         public string PaymentStatus { get; set; } = string.Empty;
         public DateTime? VerifiedAt { get; set; }
         public DateTime CreatedAt { get; set; }
+
+        // Only filled in the response of PUT /api/SyllabusWise/payments/{id}/status: whether a push was asked for, and how it went
+        // (None, Sent, PartiallyFailed or Failed; pushMessage says why)
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? SendPush { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? PushStatus { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? PushMessage { get; set; }
     }
 }

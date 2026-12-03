@@ -6,6 +6,76 @@
     "version": "v1"
   },
   "paths": {
+    "/api/AppSettings": {
+      "get": {
+        "tags": [
+          "AppSettings"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AppSettings"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSettingsDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSettingsDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AppSettings"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSettingsDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSettingsDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/Auth/login": {
       "post": {
         "tags": [
@@ -127,6 +197,10 @@
                     "type": "string",
                     "format": "date-time"
                   },
+                  "ExpireAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
                   "WhatsAppLink": {
                     "type": "string"
                   },
@@ -136,6 +210,9 @@
                   "File": {
                     "type": "string",
                     "format": "binary"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
                   }
                 }
               },
@@ -155,6 +232,9 @@
                 "BatchTo": {
                   "style": "form"
                 },
+                "ExpireAt": {
+                  "style": "form"
+                },
                 "WhatsAppLink": {
                   "style": "form"
                 },
@@ -162,6 +242,9 @@
                   "style": "form"
                 },
                 "File": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 }
               }
@@ -214,6 +297,10 @@
                     "type": "string",
                     "format": "date-time"
                   },
+                  "ExpireAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
                   "WhatsAppLink": {
                     "type": "string"
                   },
@@ -225,6 +312,9 @@
                     "format": "binary"
                   },
                   "RemoveFile": {
+                    "type": "boolean"
+                  },
+                  "SendPush": {
                     "type": "boolean"
                   }
                 }
@@ -245,6 +335,9 @@
                 "BatchTo": {
                   "style": "form"
                 },
+                "ExpireAt": {
+                  "style": "form"
+                },
                 "WhatsAppLink": {
                   "style": "form"
                 },
@@ -255,6 +348,9 @@
                   "style": "form"
                 },
                 "RemoveFile": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 }
               }
@@ -745,6 +841,14 @@
                   },
                   "TransactionId": {
                     "type": "string"
+                  },
+                  "Amount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "TransactionDate": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 }
               },
@@ -753,6 +857,12 @@
                   "style": "form"
                 },
                 "TransactionId": {
+                  "style": "form"
+                },
+                "Amount": {
+                  "style": "form"
+                },
+                "TransactionDate": {
                   "style": "form"
                 }
               }
@@ -3068,6 +3178,14 @@
                   },
                   "TransactionReference": {
                     "type": "string"
+                  },
+                  "Amount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "TransactionDate": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 }
               },
@@ -3082,6 +3200,12 @@
                   "style": "form"
                 },
                 "TransactionReference": {
+                  "style": "form"
+                },
+                "Amount": {
+                  "style": "form"
+                },
+                "TransactionDate": {
                   "style": "form"
                 }
               }
@@ -3121,6 +3245,18 @@
               "type": "string"
             }
           }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/SyllabusWise/payments/download": {
+      "get": {
+        "tags": [
+          "SyllabusWise"
         ],
         "responses": {
           "200": {
@@ -3605,6 +3741,47 @@
   },
   "components": {
     "schemas": {
+      "AppSettingsDto": {
+        "type": "object",
+        "properties": {
+          "youtubeLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "whatsappChannelLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "instagramLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "facebookLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "telegramLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "learningHubLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "supportEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "whatsappNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "infoMessages": {
+            "$ref": "#/components/schemas/InfoMessagesDto"
+          }
+        },
+        "additionalProperties": false
+      },
       "BatchSearchRequest": {
         "type": "object",
         "properties": {
@@ -3697,6 +3874,10 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "sendPush": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -3723,6 +3904,28 @@
             "nullable": true
           },
           "batchId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "InfoMessagesDto": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment": {
+            "type": "string",
+            "nullable": true
+          },
+          "batch": {
+            "type": "string",
+            "nullable": true
+          },
+          "quiz": {
             "type": "string",
             "nullable": true
           }
@@ -4171,6 +4374,14 @@
           "paymentStatus": {
             "type": "string",
             "nullable": true
+          },
+          "paymentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sendPush": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -4229,6 +4440,14 @@
           },
           "transactionReference": {
             "type": "string",
+            "nullable": true
+          },
+          "paymentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sendPush": {
+            "type": "boolean",
             "nullable": true
           }
         },

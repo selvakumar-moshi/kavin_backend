@@ -57,14 +57,17 @@ namespace LearningBackendAPI.Controllers
 
         /// <summary>
         /// The signed-in student uploads the screenshot of their payment (multipart/form-data: file, planId?, paymentMethod?,
-        /// transactionReference?). The payment is created as Pending and the related syllabus materials stay locked until the
+        /// transactionReference?, amount, transactionDate?). The student can pay in parts: each screenshot adds a payment, and the admin can only verify once they add up to the plan fee (paidAmount / pendingAmount / paymentState / paymentMessage in the response). The payment is created as Pending and the related syllabus materials stay locked until the
         /// admin sets it to Verified. If it was Rejected, upload a new screenshot to resubmit it (back to Pending). A Verified
         /// payment can't be resubmitted. planId can be left out while there is only one plan.
         /// </summary>
         [HttpPost("payment")]
         [RequestSizeLimit(5 * 1024 * 1024)]
         public Task<IActionResult> SubmitPayment([FromForm] SyllabusWisePaymentRequest request) => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.SubmitPaymentAsync(CurrentUserId, request), "Payment screenshot uploaded. Your syllabus materials unlock once the admin verifies it.")));
+        {
+            var payment = await _service.SubmitPaymentAsync(CurrentUserId, request);
+            return Ok(_responseHelper.Success(payment, payment.PaymentMessage));
+        });
 
         /// <summary>The signed-in student's own payments, with their status (Pending / Verified / Rejected) and screenshot.</summary>
         [HttpGet("payments/my")]
@@ -77,7 +80,19 @@ namespace LearningBackendAPI.Controllers
         public Task<IActionResult> GetPayments([FromQuery] string? userId) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.GetPaymentsAsync(userId), "Payments retrieved successfully")));
 
-        /// <summary>Body: { paymentStatus: "pending" | "verified" | "rejected" } - the admin reviews the uploaded screenshot and verifies or rejects the payment (Admin only).</summary>
+        /// <summary>
+        /// Download the syllabus wise payments as an Excel (.xlsx) file (Admin only): Application No, Student Name, District, Email,
+        /// Phone Number, Syllabus Name, Status, Amount, Transaction Reference. Every payment is included, whatever its status.
+        /// </summary>
+        [HttpGet("payments/download")]
+        [Authorize(Roles = Constants.Roles.Admin)]
+        public Task<IActionResult> DownloadPayments() => HandleAsync(async () =>
+        {
+            var (content, fileName) = await _service.ExportPaymentsAsync();
+            return (IActionResult)File(content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        });
+
+        /// <summary>Body: { paymentStatus: "pending" | "verified" | "rejected", paymentId?, sendPush? } - the student is pushed on Verified / Rejected unless sendPush is false. - Rejected keeps everything paid (paymentId drops one wrong payment); Verified is refused until the payments cover the fee. The admin reviews the uploaded screenshot and verifies or rejects the payment (Admin only).</summary>
         [HttpPut("payments/{id}/status")]
         [Authorize(Roles = Constants.Roles.Admin)]
         public Task<IActionResult> UpdatePaymentStatus(string id, [FromBody] SyllabusWisePaymentStatusRequest request) => HandleAsync(async () =>

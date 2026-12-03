@@ -109,7 +109,11 @@ namespace LearningBackendAPI.Controllers
         /// Update the status of an enrollment (Admin only): Verified (e.g. verify offline payment),
         /// Pending (revert an incorrect verification - clears verifiedAt/verifiedByAdminId), or
         /// Dropped (student left this batch - verification history is kept, and they can later
-        /// rejoin a different batch for the same course via PUT /api/User/{id} without re-paying)
+        /// rejoin a different batch for the same course via PUT /api/User/{id} without re-paying).
+        /// Rejected keeps everything the student paid - they see the pending balance and pay only that. Send paymentId to drop
+        /// one wrong payment (payments are never dropped otherwise, even when fully paid). Verified is refused until the payments that count add up to the course fee. Verified, Rejected and Dropped
+        /// push the student unless sendPush is false; the response shows sendPush, pushStatus (None / Sent / PartiallyFailed / Failed)
+        /// and pushMessage (why, when it didn't go out).
         /// </summary>
         [HttpPut("{id}/status")]
         [Authorize(Roles = Constants.Roles.Admin)]
@@ -119,7 +123,7 @@ namespace LearningBackendAPI.Controllers
             {
                 var adminUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
                 var enrollment = await _enrollmentService.UpdateStatusAsync(
-                    id, request.Status ?? "", request.PaymentMethod, request.TransactionReference, adminUserId!);
+                    id, request.Status ?? "", request.PaymentMethod, request.TransactionReference, adminUserId!, request.PaymentId, request.SendPush);
                 return Ok(_responseHelper.Success(enrollment, "Enrollment status updated successfully"));
             }
             catch (KeyNotFoundException ex)
@@ -134,7 +138,9 @@ namespace LearningBackendAPI.Controllers
 
         /// <summary>
         /// Upload (or replace) the GPay/PhonePe payment screenshot for the current student's own
-        /// enrollment, together with its UPI transaction ID (multipart/form-data: file, transactionId). Stored in S3 under
+        /// enrollment, together with its UPI transaction ID, the amount and the date shown in it (multipart/form-data: file, transactionId,
+        /// amount, transactionDate?). A student can pay in parts: each upload is added, and the response shows paidAmount and pendingAmount.
+        /// The admin can only verify once the amounts add up to the course fee. Stored in S3 under
         /// coaching/payment; the admin sees the screenshot and the transaction ID on the enrollment. A transaction ID that was
         /// already used for another payment is refused: "This transaction ID has already been used for a payment."
         /// </summary>
@@ -145,8 +151,9 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-                var enrollment = await _enrollmentService.UploadPaymentAttachmentAsync(id, userId, request.File!, request.TransactionId);
-                return Ok(_responseHelper.Success(enrollment, "Payment screenshot uploaded successfully"));
+                var enrollment = await _enrollmentService.UploadPaymentAttachmentAsync(id, userId, request.File!, request.TransactionId, request.Amount, request.TransactionDate);
+                var message = enrollment.PaymentMessage ?? "Payment screenshot uploaded successfully";
+                return Ok(_responseHelper.Success(enrollment, message));
             }
             catch (KeyNotFoundException ex)
             {

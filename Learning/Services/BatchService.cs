@@ -10,15 +10,31 @@ namespace LearningBackendAPI.Services
         private readonly IBatchRepository _batchRepository;
         private readonly ICourseRepository _courseRepository;
         private readonly IFileStorageService _fileStorageService;
+        private readonly IPushNotifier _pushNotifier;
+        private readonly IEnrollmentRepository _enrollmentRepository;
 
         private const string PdfFolder = "coaching/Batch";
         private const long MaxPdfSizeInBytes = 10 * 1024 * 1024; // 10 MB
 
-        public BatchService(IBatchRepository batchRepository, ICourseRepository courseRepository, IFileStorageService fileStorageService)
+        public BatchService(IBatchRepository batchRepository, ICourseRepository courseRepository, IFileStorageService fileStorageService, IPushNotifier pushNotifier, IEnrollmentRepository enrollmentRepository)
         {
+            _enrollmentRepository = enrollmentRepository;
+            _pushNotifier = pushNotifier;
             _fileStorageService = fileStorageService;
             _batchRepository = batchRepository;
             _courseRepository = courseRepository;
+        }
+
+        // A time without an offset is taken as UTC, so the stored value doesn't depend on the server's time zone
+        private static DateTime ToUtc(DateTime value)
+            => value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
+
+        private static void EnsureValidExpireAt(DateTime? expireAt, DateTime batchFrom)
+        {
+            if (expireAt.HasValue && expireAt.Value <= batchFrom.Date)
+            {
+                throw new InvalidOperationException("ExpireAt must be after the batch start date");
+            }
         }
 
         private static bool HasFile(IFormFile? file) => file != null && file.Length > 0;
@@ -89,6 +105,8 @@ namespace LearningBackendAPI.Services
             }
 
             ValidatePdf(request.File);
+            var expireAt = request.ExpireAt.HasValue ? ToUtc(request.ExpireAt.Value) : (DateTime?)null;
+            EnsureValidExpireAt(expireAt, request.BatchFrom.Value);
 
             var batch = new Batch
             {
@@ -98,6 +116,7 @@ namespace LearningBackendAPI.Services
                 CourseName = course.CourseName,
                 BatchFrom = request.BatchFrom.Value.Date,
                 BatchTo = request.BatchTo.Value.Date,
+                ExpireAt = expireAt,
                 WhatsAppLink = NormalizeLink(request.WhatsAppLink),
                 TelegramLink = NormalizeLink(request.TelegramLink),
                 CreatedAt = DateTime.UtcNow
@@ -108,15 +127,26 @@ namespace LearningBackendAPI.Services
                 await AttachPdfAsync(batch, request.File!);
             }
 
+            Batch created;
             try
             {
-                return await _batchRepository.CreateAsync(batch);
+                created = await _batchRepository.CreateAsync(batch);
             }
             catch
             {
                 await DeletePdfAsync(batch.PdfKey);
                 throw;
             }
+
+            created.SendPush = request.SendPush == true;
+            created.PushStatus = Constants.PushStatuses.None;
+            if (request.SendPush == true)
+            {
+                (created.PushStatus, created.PushMessage) = await _pushNotifier.SendAsync(null, "New batch available",
+                    $"{created.Title} for {created.CourseName} is now open. Open the app to enroll.",
+                    new Dictionary<string, string> { ["type"] = "newBatch", ["batchId"] = created.Id, ["courseId"] = created.CourseId });
+            }
+            return created;
         }
 
         public async Task<Batch> UpdateBatchAsync(string id, BatchUpdateRequest request)
@@ -163,6 +193,12 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException(Constants.Messages.BatchDateRangeInvalid);
             }
 
+            if (request.ExpireAt.HasValue)
+            {
+                batch.ExpireAt = ToUtc(request.ExpireAt.Value);
+            }
+            EnsureValidExpireAt(batch.ExpireAt, batch.BatchFrom);
+
             // null = leave unchanged; empty string = clear the link
             if (request.WhatsAppLink != null)
             {
@@ -193,6 +229,26 @@ namespace LearningBackendAPI.Services
 
             await _batchRepository.UpdateAsync(id, batch);
             await DeletePdfAsync(oldKey);
+
+            batch.SendPush = request.SendPush == true;
+            batch.PushStatus = Constants.PushStatuses.None;
+            if (request.SendPush == true)
+            {
+                // The students in this batch (anyone not dropped)
+                var studentIds = (await _enrollmentRepository.GetByCourseIdAsync(batch.CourseId))
+                    .Where(e => e.BatchId == batch.Id && e.Status != Constants.EnrollmentStatuses.Dropped)
+                    .Select(e => e.UserId).Distinct().ToList();
+                if (studentIds.Count == 0)
+                {
+                    batch.PushMessage = "No students are enrolled in this batch yet";
+                }
+                else
+                {
+                    (batch.PushStatus, batch.PushMessage) = await _pushNotifier.SendAsync(studentIds, "Batch updated",
+                        $"{batch.Title} for {batch.CourseName} has been updated. Open the app to see the details.",
+                        new Dictionary<string, string> { ["type"] = "batchUpdated", ["batchId"] = batch.Id, ["courseId"] = batch.CourseId });
+                }
+            }
             return batch;
         }
 

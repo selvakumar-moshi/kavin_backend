@@ -14,6 +14,7 @@ namespace LearningBackendAPI.Services
         private readonly IFileStorageService _fileStorageService;
         private readonly IBatchRepository _batchRepository;
         private readonly ISyllabusWiseRepository _syllabusWiseRepository;
+        private readonly IPushNotifier _pushNotifier;
 
         private const long MaxScreenshotSizeInBytes = 5 * 1024 * 1024; // 5 MB
         private const string PaymentFolder = "coaching/payment";
@@ -25,8 +26,10 @@ namespace LearningBackendAPI.Services
             IExcelExportService excelExportService,
             IFileStorageService fileStorageService,
             IBatchRepository batchRepository,
-            ISyllabusWiseRepository syllabusWiseRepository)
+            ISyllabusWiseRepository syllabusWiseRepository,
+            IPushNotifier pushNotifier)
         {
+            _pushNotifier = pushNotifier;
             _syllabusWiseRepository = syllabusWiseRepository;
             _batchRepository = batchRepository;
             _fileStorageService = fileStorageService;
@@ -56,7 +59,7 @@ namespace LearningBackendAPI.Services
             return enrollment;
         }
 
-        public async Task<Enrollment> UpdateStatusAsync(string id, string status, string? paymentMethod, string? transactionReference, string adminUserId)
+        public async Task<Enrollment> UpdateStatusAsync(string id, string status, string? paymentMethod, string? transactionReference, string adminUserId, string? paymentId = null, bool? sendPush = null)
         {
             if (!Constants.EnrollmentStatuses.All.Contains(status))
             {
@@ -74,6 +77,39 @@ namespace LearningBackendAPI.Services
                 throw new KeyNotFoundException(Constants.Messages.EnrollmentNotFound);
             }
 
+            // A student who paid in parts can only be verified once what they uploaded adds up to the course fee
+            if (status == Constants.EnrollmentStatuses.Verified && enrollment.Payments.Count > 0 && enrollment.CourseAmount - enrollment.PaidAmount > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Only {enrollment.PaidAmount:0.##} of {enrollment.CourseAmount:0.##} has been paid - {enrollment.CourseAmount - enrollment.PaidAmount:0.##} is still pending, so this can't be verified yet");
+            }
+
+            // Rejecting normally means the course isn't fully paid yet: every payment keeps counting, so the student sees what is left
+            // and pays only that. Status and amounts are independent: a fully paid enrollment that is rejected (even by mistake) keeps
+            // its payments and the admin can still Verify it. A payment is dropped only when named (paymentId - e.g. a wrong screenshot). Undoing a rejection (Rejected -> Pending) brings back the payment dropped last.
+            if (status == Constants.EnrollmentStatuses.Rejected)
+            {
+                var target = !string.IsNullOrWhiteSpace(paymentId)
+                    ? enrollment.Payments.FirstOrDefault(p => p.PaymentId == paymentId.Trim())
+                        ?? throw new InvalidOperationException("Payment not found on this enrollment")
+                    : null;
+                if (target is { Counted: true })
+                {
+                    target.Counted = false;
+                    target.RejectedAt = DateTime.UtcNow;
+                }
+            }
+            else if (status == Constants.EnrollmentStatuses.Pending && enrollment.Status == Constants.EnrollmentStatuses.Rejected)
+            {
+                var last = enrollment.Payments.Where(p => p.RejectedAt.HasValue).OrderByDescending(p => p.RejectedAt).FirstOrDefault();
+                if (last != null)
+                {
+                    last.Counted = true;
+                    last.RejectedAt = null;
+                }
+            }
+
+            var previousStatus = enrollment.Status;
             enrollment.Status = status;
 
             if (!string.IsNullOrWhiteSpace(paymentMethod))
@@ -103,7 +139,47 @@ namespace LearningBackendAPI.Services
             }
 
             await _enrollmentRepository.UpdateAsync(id, enrollment);
+
+            // Tell the student now, so they don't have to keep opening the app to check. A Rejected one is sent every time (another
+            // payment can be rejected while the status stays Rejected); Verified / Dropped only when the status actually changed.
+            var hasPush = status == Constants.EnrollmentStatuses.Rejected || (status != previousStatus &&
+                (status == Constants.EnrollmentStatuses.Verified || status == Constants.EnrollmentStatuses.Dropped));
+            // Left out means send; the admin can turn it off with sendPush = false
+            enrollment.SendPush = sendPush != false;
+            enrollment.PushStatus = Constants.PushStatuses.None;
+            if (hasPush && sendPush != false)
+            {
+                (enrollment.PushStatus, enrollment.PushMessage) = await NotifyStatusAsync(enrollment, status);
+            }
+            else if (sendPush == false)
+            {
+                enrollment.PushMessage = "Skipped: sendPush was false";
+            }
+            else
+            {
+                enrollment.PushMessage = "No push for this status change";
+            }
             return enrollment;
+        }
+
+        private Task<(string Status, string? Message)> NotifyStatusAsync(Enrollment enrollment, string status)
+        {
+            var (title, body) = status switch
+            {
+                Constants.EnrollmentStatuses.Verified => ("Payment verified", $"You have successfully purchased this {enrollment.CourseName}."),
+                Constants.EnrollmentStatuses.Rejected => ("Payment rejected",
+                    enrollment.PendingAmount > 0
+                        ? $"Your payment has been rejected. The amount paid so far is ₹{enrollment.PaidAmount:0.##}. Please complete the remaining balance payment to access the course materials."
+                        : $"Your payment of ₹{enrollment.PaidAmount:0.##} is marked as rejected. No additional payment is needed - the Admin will review it again and get back to you."),
+                _ => ("Dropped from course", $"You have been dropped from this {enrollment.CourseName}. If you are interested, you can enroll in another course at a later time.")
+            };
+            return _pushNotifier.SendAsync(new[] { enrollment.UserId }, title, body, new Dictionary<string, string>
+            {
+                ["type"] = "enrollmentStatus",
+                ["enrollmentId"] = enrollment.Id,
+                ["courseId"] = enrollment.CourseId,
+                ["status"] = status
+            });
         }
 
         public async Task<Enrollment> EnrollAsync(string userId, string? courseId, string? batchId)
@@ -171,7 +247,7 @@ namespace LearningBackendAPI.Services
             return await _enrollmentRepository.CreateAsync(enrollment);
         }
 
-        public async Task<Enrollment> UploadPaymentAttachmentAsync(string id, string userId, IFormFile file, string? transactionId)
+        public async Task<Enrollment> UploadPaymentAttachmentAsync(string id, string userId, IFormFile file, string? transactionId, decimal? amount, DateTime? transactionDate)
         {
             var enrollment = await _enrollmentRepository.GetByIdAsync(id);
             // Same message for "missing" and "not yours" so enrollment IDs can't be probed
@@ -201,6 +277,12 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException(Constants.Messages.PaymentAlreadyVerified);
             }
 
+            // The full amount is already in: nothing more to pay while the admin reviews it
+            if (enrollment.Payments.Count > 0 && enrollment.CourseAmount > 0 && enrollment.CourseAmount - enrollment.PaidAmount <= 0)
+            {
+                throw new InvalidOperationException("Your full payment has already been submitted. No further payment is needed - the Admin will review it.");
+            }
+
             var user = await _userRepository.GetByIdAsync(userId);
             if (user == null)
             {
@@ -211,16 +293,49 @@ namespace LearningBackendAPI.Services
             // is stored, so an ID that was already used leaves no file behind.
             var reference = NormalizeReference(transactionId);
             await EnsureReferenceNotUsedAsync(reference, enrollment.Id);
+            // The same payment can't be added twice to one enrollment (it would be counted twice); a rejected one can be sent again
+            if (enrollment.Payments.Any(p => p.Counted && p.TransactionReference == reference))
+            {
+                throw new InvalidOperationException(Constants.Messages.TransactionReferenceInUse);
+            }
+
+            if (amount == null || amount <= 0)
+            {
+                throw new InvalidOperationException("Enter the amount paid, as shown in the screenshot");
+            }
+            var paidAmount = Math.Round(amount.Value, 2, MidpointRounding.AwayFromZero);
+
+            DateTime? paidOn = null;
+            if (transactionDate.HasValue)
+            {
+                var value = transactionDate.Value;
+                paidOn = value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
+                if (paidOn > DateTime.UtcNow.AddDays(1))
+                {
+                    throw new InvalidOperationException("The transaction date can't be in the future");
+                }
+            }
 
             // File is named after the student (plus application no. so two students with the same
             // name don't overwrite each other), e.g. Ajith_kumar_RSK-1004.png
             var rawName = $"{user.FirstName}_{user.LastName}_{user.ApplicationNo}".Trim('_');
             var safeName = new string(rawName.Select(c => char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_').ToArray());
-            var fileName = $"{safeName}{extension}";
+            // One file per payment (kept for the admin), so a later upload never overwrites an earlier one
+            var fileName = $"{safeName}_{enrollment.Id[^Math.Min(4, enrollment.Id.Length)..]}_{enrollment.Payments.Count + 1}{extension}";
 
-            var oldKey = enrollment.PaymentScreenshotKey;
+            // An enrollment from before payments were listed has one screenshot that this upload replaces
+            var oldKey = enrollment.Payments.Count == 0 ? enrollment.PaymentScreenshotKey : null;
             var (url, key) = await _fileStorageService.UploadImageAsync(file, PaymentFolder, fileName);
 
+            enrollment.Payments.Add(new EnrollmentPayment
+            {
+                Amount = paidAmount,
+                TransactionReference = reference,
+                TransactionDate = paidOn,
+                Screenshot = url,
+                ScreenshotKey = key,
+                UploadedAt = DateTime.UtcNow
+            });
             enrollment.PaymentScreenshot = url;
             enrollment.PaymentScreenshotKey = key;
             enrollment.TransactionReference = reference;
@@ -244,6 +359,12 @@ namespace LearningBackendAPI.Services
 
             return enrollment;
         }
+
+        // Every payment's reference (the latest one for an enrollment from before payments were listed)
+        public static string? AllReferences(Enrollment enrollment)
+            => enrollment.Payments.Count > 0
+                ? string.Join(", ", enrollment.Payments.Where(p => p.Counted).Select(p => p.TransactionReference))
+                : enrollment.TransactionReference;
 
         // 6-35 letters or digits (UPI reference / UTR), stored in upper case
         private static string NormalizeReference(string? transactionId)
@@ -297,7 +418,8 @@ namespace LearningBackendAPI.Services
                     BatchTitle = enrollment.BatchTitle,
                     Status = enrollment.Status,
                     Amount = enrollment.CourseAmount,
-                    TransactionReference = enrollment.TransactionReference
+                    PaidAmount = enrollment.PaidAmount,
+                    TransactionReference = AllReferences(enrollment)
                 });
             }
 

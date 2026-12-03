@@ -76,8 +76,6 @@ C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\D--Software-data-Selva-C
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\D--Software-data-Selva-Coac-kavin-backend\ba21dba9-85db-4ade-a2bd-9b0be9655d69\scratchpad\out\Learning.pdb
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\appsettings.Development.json
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\appsettings.json
-C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\Learning.staticwebassets.runtime.json
-C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\Learning.staticwebassets.endpoints.json
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\Learning.exe
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\Learning.deps.json
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\Learning.runtimeconfig.json
@@ -131,3 +129,12 @@ C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\541f7821aba39a56\7f6d183
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\541f7821aba39a56\7f6d183e-c330-423d-9830-ea3f2d571263\scratchpad\out\Learning.runtimeconfig.dev.json
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\541f7821aba39a56\7f6d183e-c330-423d-9830-ea3f2d571263\scratchpad\out\Learning.dll
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\541f7821aba39a56\7f6d183e-c330-423d-9830-ea3f2d571263\scratchpad\out\Learning.pdb
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\appsettings.Development.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\appsettings.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.exe
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.deps.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.runtimeconfig.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.runtimeconfig.dev.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.dll
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.pdb
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\Learning.runtimeconfig.dev.json

@@ -124,6 +124,9 @@
         {
             public const string Flash = "Flash Notification";
             public const string Job = "Job Notification";
+            public const string Agency = "Agency Notification";
+
+            public const string InvalidTypeMessage = "Notification type must be \"Flash Notification\", \"Job Notification\" or \"Agency Notification\"";
 
             // Accepts the dropdown labels in any case/spacing: "Flash Notification", "flash", "JobNotification" ...
             // "Push Notification" is the old name for Flash and is still accepted (and matches notifications saved under it)
@@ -134,6 +137,7 @@
                 {
                     "flash" or "flashnotification" or "push" or "pushnotification" => Flash,
                     "job" or "jobnotification" => Job,
+                    "agency" or "agencynotification" => Agency,
                     _ => null
                 };
             }

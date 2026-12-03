@@ -28,6 +28,20 @@ namespace LearningBackendAPI.Models
         [BsonIgnore]
         public string CourseType => IsFree ? Utils.Constants.CourseTypes.Free : Utils.Constants.CourseTypes.Paid;
 
+        // Only filled in the response of create / update (not stored): whether sendPush was true, and how the push went - None (not
+        // sent), Sent, PartiallyFailed or Failed with pushMessage saying why
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? SendPush { get; set; }
+
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? PushStatus { get; set; }
+
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? PushMessage { get; set; }
+
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 

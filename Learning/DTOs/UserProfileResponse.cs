@@ -51,6 +51,14 @@ namespace LearningBackendAPI.DTOs
         public string? BatchPdfName { get; set; }
         // What this batch was bought for (the course price on the day it was added)
         public decimal Amount { get; set; }
+        // Uploaded so far (as the student reported it) and what is left; pendingAmount is 0 once verified
+        public decimal PaidAmount { get; set; }
+        public decimal PendingAmount { get; set; }
+        // What to show the student: AwaitingPayment, UnderReview, BalanceDue, Completed or Dropped, and the message for it
+        public string PaymentState { get; set; } = "";
+        public string? PaymentMessage { get; set; }
+        // Every payment the student submitted for this batch, oldest first, including rejected ones (counted = false) - for review and audit
+        public List<EnrollmentPayment> Payments { get; set; } = new();
         public string? PaymentMethod { get; set; }
         public string? TransactionReference { get; set; }
         public string? PaymentScreenshot { get; set; }

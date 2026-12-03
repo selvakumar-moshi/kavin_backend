@@ -115,10 +115,12 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<ISyllabusWiseRepository, SyllabusWiseRepository>();
     services.AddScoped<ISyllabusMaterialRepository, SyllabusMaterialRepository>();
     services.AddScoped<IDeviceTokenRepository, DeviceTokenRepository>();
+    services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
 
     // Push notifications (FCM): the sender is a singleton (it holds the Firebase app); the scheduler sends queued pushes
     services.AddSingleton<IPushSender, FcmPushSender>();
     services.AddScoped<INotificationPushService, NotificationPushService>();
+    services.AddScoped<IPushNotifier, PushNotifier>();
     services.AddHostedService<PushSchedulerService>();
 
     // Configure AWS S3 (credentials loaded from appsettings.json)
@@ -157,6 +159,7 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<IBatchService, BatchService>();
     services.AddScoped<INotificationService, NotificationService>();
     services.AddScoped<IJwtService, JwtService>();
+    services.AddScoped<IAppSettingsService, AppSettingsService>();
 
     // Register Validators (Only Register Validator, CourseValidator removed)
     services.AddScoped<RegisterValidator>();

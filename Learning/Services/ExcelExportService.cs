@@ -13,7 +13,7 @@ namespace LearningBackendAPI.Services
 
         private static readonly string[] CourseEnrollmentHeaders =
         {
-            "Application No","Student Name","District", "Email","Phone Number", "Batch", "Status", "Amount", "Transaction Reference"
+            "Application No","Student Name","District", "Email","Phone Number", "Batch", "Status", "Amount", "Paid Amount", "Transaction Reference"
         };
 
         public byte[] GenerateRankListExcel(string quizTitle, string? batchTitle, List<RankListEntryDto> rankList)
@@ -33,7 +33,7 @@ namespace LearningBackendAPI.Services
 
         private static readonly string[] UserListHeaders =
         {
-            "Application No", "User Name", "Email", "Phone Number", "District", "Joined At", "Course", "Batch", "Enrollment Status", "Amount", "Transaction Reference"
+            "Application No", "User Name", "Email", "Phone Number", "District", "Joined At", "Course", "Batch", "Enrollment Status", "Amount", "Paid Amount", "Transaction Reference"
         };
 
         public byte[] GenerateUserListExcel(List<User> users, ILookup<string, Enrollment> enrollmentsByUser)
@@ -66,7 +66,9 @@ namespace LearningBackendAPI.Services
                     worksheet.Cell(row, 10).Value = enrollment.CourseAmount;
                     worksheet.Cell(row, 10).Style.NumberFormat.Format = "#,##0.00";
                     // Text, so a long reference number isn't turned into a number (or 1.23E+11) by Excel
-                    worksheet.Cell(row, 11).SetValue(enrollment.TransactionReference ?? "");
+                    worksheet.Cell(row, 11).Value = enrollment.PaidAmount;
+                    worksheet.Cell(row, 11).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(row, 12).SetValue(EnrollmentService.AllReferences(enrollment) ?? "");
                 }
             }
 
@@ -83,6 +85,43 @@ namespace LearningBackendAPI.Services
             var worksheet = workbook.Worksheet(1);
 
             FillCourseEnrollmentRows(worksheet, rows);
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return stream.ToArray();
+        }
+
+        private static readonly string[] SyllabusWisePaymentHeaders =
+        {
+            "Application No", "Student Name", "District", "Email", "Phone Number", "Syllabus Name", "Status", "Amount", "Paid Amount", "Transaction Reference"
+        };
+
+        public byte[] GenerateSyllabusWisePaymentsExcel(List<SyllabusWisePaymentReportRow> rows)
+        {
+            using var workbook = CreateTemplate("Syllabus Wise", "Syllabus Wise Payments", SyllabusWisePaymentHeaders);
+            var worksheet = workbook.Worksheet(1);
+
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                var excelRow = 4 + i;
+
+                worksheet.Cell(excelRow, 1).Value = row.ApplicationNo ?? "";
+                worksheet.Cell(excelRow, 2).Value = $"{row.FirstName} {row.LastName}".Trim();
+                worksheet.Cell(excelRow, 3).Value = row.District ?? "";
+                worksheet.Cell(excelRow, 4).Value = row.Email;
+                // Text, so a leading zero or long number isn't turned into a number by Excel
+                worksheet.Cell(excelRow, 5).SetValue(row.PhoneNumber);
+                worksheet.Cell(excelRow, 6).Value = row.SyllabusName;
+                worksheet.Cell(excelRow, 7).Value = row.Status;
+                worksheet.Cell(excelRow, 8).Value = row.Amount;
+                worksheet.Cell(excelRow, 8).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(excelRow, 9).Value = row.PaidAmount;
+                worksheet.Cell(excelRow, 9).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(excelRow, 10).SetValue(row.TransactionReference ?? "");
+            }
+
+            worksheet.Columns().AdjustToContents();
 
             using var stream = new MemoryStream();
             workbook.SaveAs(stream);
@@ -154,8 +193,10 @@ namespace LearningBackendAPI.Services
                 worksheet.Cell(excelRow, 7).Value = row.Status;
                 worksheet.Cell(excelRow, 8).Value = row.Amount;
                 worksheet.Cell(excelRow, 8).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(excelRow, 9).Value = row.PaidAmount;
+                worksheet.Cell(excelRow, 9).Style.NumberFormat.Format = "#,##0.00";
                 // Text, so a long reference number isn't turned into a number (or 1.23E+11) by Excel
-                worksheet.Cell(excelRow, 9).SetValue(row.TransactionReference ?? "");
+                worksheet.Cell(excelRow, 10).SetValue(row.TransactionReference ?? "");
             }
 
             worksheet.Columns().AdjustToContents();

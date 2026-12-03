@@ -80,6 +80,51 @@ namespace LearningBackendAPI.Models
         [BsonElement("paymentUploadedAt")]
         public DateTime? PaymentUploadedAt { get; set; }
 
+        // Every screenshot the student uploaded (they can pay in parts), each with the amount and date they sent.
+        // The fields above hold the latest one; Amount is the plan's fee.
+        [BsonElement("payments")]
+        public List<EnrollmentPayment> Payments { get; set; } = new();
+
+        // What the student says they paid (the admin checks it against the screenshots); only payments that still count.
+        // A Verified payment from before payments were listed counts as fully paid.
+        [BsonIgnore]
+        public decimal PaidAmount => (Payments ?? new()).Count == 0 && PaymentStatus == LearningBackendAPI.Utils.Constants.PaymentStatuses.Verified
+            ? Amount
+            : (Payments ?? new()).Where(p => p.Counted).Sum(p => p.Amount);
+
+        // Still to pay before the admin can verify; 0 once verified
+        [BsonIgnore]
+        public decimal PendingAmount => PaymentStatus == LearningBackendAPI.Utils.Constants.PaymentStatuses.Verified ? 0 : Math.Max(0, Amount - PaidAmount);
+
+        // Paid more than the plan's fee (for the admin to see)
+        [BsonIgnore]
+        public decimal ExcessAmount => Math.Max(0, PaidAmount - Amount);
+
+        // For the mobile app: UnderReview, BalanceDue (rejected, balance left), RejectedFullyPaid (rejected, nothing left to pay) or Completed
+        [BsonIgnore]
+        public string PaymentState
+        {
+            get
+            {
+                if (PaymentStatus == LearningBackendAPI.Utils.Constants.PaymentStatuses.Verified) return "Completed";
+                if (PaymentStatus == LearningBackendAPI.Utils.Constants.PaymentStatuses.Rejected)
+                    return PendingAmount > 0 ? "BalanceDue" : "RejectedFullyPaid";
+                return "UnderReview";
+            }
+        }
+
+        // The message to show the student for PaymentState
+        [BsonIgnore]
+        public string PaymentMessage => PaymentState switch
+        {
+            "Completed" => "Payment completed. Your syllabus materials are unlocked.",
+            "BalanceDue" => $"Your payment was rejected. The amount paid so far is \u20b9{PaidAmount:0.##}. Please pay the remaining \u20b9{PendingAmount:0.##} to unlock the syllabus materials.",
+            "RejectedFullyPaid" => $"Your payment of \u20b9{PaidAmount:0.##} is marked as rejected. No additional payment is needed - the Admin will review it again and get back to you.",
+            _ when ExcessAmount > 0 => "Your payment has been submitted successfully. The Admin will review and verify the payment details and get back to you.",
+            _ when PendingAmount > 0 => $"Your payment is under review and waiting for verification. \u20b9{PendingAmount:0.##} is still pending - you can pay the remaining balance now.",
+            _ => "Your payment is under review and waiting for verification."
+        };
+
         [BsonElement("paymentStatus")]
         public string PaymentStatus { get; set; } = string.Empty;
 

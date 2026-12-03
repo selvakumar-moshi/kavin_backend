@@ -2,7 +2,9 @@ namespace LearningBackendAPI.DTOs
 {
     public class NotificationCreateRequest
     {
-        // Every field is optional. NotificationType: "Flash Notification" (default) or "Job Notification"
+        // Every field is optional. For an "Agency Notification" the logo is the File, and must be an image.
+        // NotificationType: "Flash Notification" (default), "Job Notification" or "Agency Notification". An Agency Notification has no
+        // dates and always goes to everyone.
         public string? NotificationType { get; set; }
         public string? Title { get; set; }
         public string? Description { get; set; }

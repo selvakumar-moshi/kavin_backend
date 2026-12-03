@@ -35,7 +35,10 @@ namespace LearningBackendAPI.Repositories
 
         public async Task<Enrollment?> GetByTransactionReferenceAsync(string transactionReference)
         {
-            return await _enrollments.Find(e => e.TransactionReference == transactionReference).FirstOrDefaultAsync();
+            var filter = Builders<Enrollment>.Filter.Or(
+                Builders<Enrollment>.Filter.Eq(e => e.TransactionReference, transactionReference),
+                Builders<Enrollment>.Filter.ElemMatch(e => e.Payments, p => p.TransactionReference == transactionReference));
+            return await _enrollments.Find(filter).FirstOrDefaultAsync();
         }
 
         public async Task<bool> DeleteAsync(string id)
