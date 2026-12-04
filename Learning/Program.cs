@@ -86,7 +86,8 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     });
 
     // Configure MongoDB
-    var mongoSettings = configuration.GetSection("MongoDB").Get<DatabaseSettings>();
+    var mongoSettings = configuration.GetSection("MongoDB").Get<DatabaseSettings>()
+        ?? throw new InvalidOperationException("MongoDB settings are not configured");
     var mongoClient = new MongoClient(mongoSettings.ConnectionString);
     var database = mongoClient.GetDatabase(mongoSettings.DatabaseName);
     services.AddSingleton(database);
@@ -170,7 +171,7 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
 
     // Configure JWT Authentication
     var jwtSettings = configuration.GetSection("Jwt");
-    var key = Encoding.ASCII.GetBytes(jwtSettings["Secret"]);
+    var key = Encoding.ASCII.GetBytes(jwtSettings["Secret"] ?? throw new InvalidOperationException("Jwt:Secret is not configured"));
 
     services.AddAuthentication(x =>
     {

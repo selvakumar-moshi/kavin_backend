@@ -8,28 +8,28 @@ namespace LearningBackendAPI.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("firstName")]
-        public string FirstName { get; set; }
+        public string FirstName { get; set; } = null!;
 
         [BsonElement("lastName")]
-        public string LastName { get; set; }
+        public string LastName { get; set; } = null!;
 
         [BsonElement("email")]
-        public string Email { get; set; }
+        public string Email { get; set; } = null!;
 
         [BsonElement("applicationNo")]
         public string? ApplicationNo { get; set; }
 
         [BsonElement("phoneNumber")]
-        public string PhoneNumber { get; set; }
+        public string PhoneNumber { get; set; } = null!;
 
         [BsonElement("district")]
         public string? District { get; set; }
 
         [BsonElement("passwordHash")]
-        public string PasswordHash { get; set; }
+        public string PasswordHash { get; set; } = null!;
 
         [BsonElement("profileImage")]
         public string? ProfileImage { get; set; }

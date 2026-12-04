@@ -14,6 +14,11 @@ namespace LearningBackendAPI.DTOs
         // Optional attachment: a PDF, or a JPG / PNG / WEBP image, up to 10 MB
         public IFormFile? File { get; set; }
 
+        // Agency Notification only (ignored for other types): ids from GET /api/Folder. SubFolderId is needed when the folder has
+        // sub folders, and must be the deepest level.
+        public string? FolderId { get; set; }
+        public string? SubFolderId { get; set; }
+
         // Flash Notification only (ignored for Job Notifications): "Paid" = only students who bought courseId (and batchId, if sent);
         // "Free" = everyone. Paid needs courseId. It decides the audience, so audienceType may be left out or must agree with it.
         public string? CourseType { get; set; }
@@ -48,6 +53,9 @@ namespace LearningBackendAPI.DTOs
         public DateTime? EndDate { get; set; }
         // Passing a file replaces the current attachment
         public IFormFile? File { get; set; }
+        // Agency Notification only: sending either one re-files it (see create)
+        public string? FolderId { get; set; }
+        public string? SubFolderId { get; set; }
         // true removes the current attachment (ignored when a new File is passed)
         public bool? RemoveFile { get; set; }
 

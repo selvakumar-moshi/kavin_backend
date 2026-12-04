@@ -57,6 +57,10 @@
               "target": "Package",
               "version": "[4.0.102.4, )"
             },
+            "AWSSDK.SecurityToken": {
+              "target": "Package",
+              "version": "[4.0.5, )"
+            },
             "BCrypt.Net-Next": {
               "target": "Package",
               "version": "[4.0.3, )"
@@ -91,7 +95,7 @@
             },
             "System.IdentityModel.Tokens.Jwt": {
               "target": "Package",
-              "version": "[7.0.3, )"
+              "version": "[7.1.2, )"
             }
           },
           "imports": [

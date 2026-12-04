@@ -52,11 +52,11 @@ namespace LearningBackendAPI.Services
                     GoogleCredential credential;
                     if (!string.IsNullOrWhiteSpace(json))
                     {
-                        credential = GoogleCredential.FromJson(json);
+                        credential = CredentialFactory.FromJson<ServiceAccountCredential>(json).ToGoogleCredential();
                     }
                     else if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
                     {
-                        credential = GoogleCredential.FromFile(path);
+                        credential = CredentialFactory.FromFile<ServiceAccountCredential>(path).ToGoogleCredential();
                     }
                     else
                     {
@@ -79,6 +79,9 @@ namespace LearningBackendAPI.Services
 
             foreach (var batch in tokens.Chunk(BatchSize))
             {
+                // Tokens is flagged obsolete in favour of Fids (Firebase installation IDs), but the app registers FCM registration
+                // tokens, which are a different identifier - switching would stop every push from arriving.
+#pragma warning disable CS0618
                 var multicast = new MulticastMessage
                 {
                     Tokens = batch.ToList(),
@@ -86,6 +89,7 @@ namespace LearningBackendAPI.Services
                     Data = message.Data,
                     Android = new AndroidConfig { Priority = Priority.High }
                 };
+#pragma warning restore CS0618
 
                 try
                 {

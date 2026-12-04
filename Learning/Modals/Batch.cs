@@ -8,19 +8,19 @@ namespace LearningBackendAPI.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("title")]
-        public string Title { get; set; }
+        public string Title { get; set; } = null!;
 
         [BsonElement("description")]
         public string? Description { get; set; }
 
         [BsonElement("courseId")]
-        public string CourseId { get; set; }
+        public string CourseId { get; set; } = null!;
 
         [BsonElement("courseName")]
-        public string CourseName { get; set; }
+        public string CourseName { get; set; } = null!;
 
         [BsonElement("batchFrom")]
         public DateTime BatchFrom { get; set; }

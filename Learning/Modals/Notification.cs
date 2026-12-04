@@ -9,7 +9,7 @@ namespace LearningBackendAPI.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("title")]
         public string? Title { get; set; }
@@ -41,6 +41,24 @@ namespace LearningBackendAPI.Models
         [BsonElement("attachmentKey")]
         [JsonIgnore]
         public string? AttachmentKey { get; set; }
+
+        // Agency Notifications only: the folder / sub folder (ids from GET /api/Folder) it is filed under. Null on other types.
+        [BsonElement("folderId")]
+        public string? FolderId { get; set; }
+
+        [BsonElement("subFolderId")]
+        public string? SubFolderId { get; set; }
+
+        // Looked up on read from the folder tree (not stored), so a renamed folder shows its new name. SubFolderPath is every sub
+        // folder from the folder's first level down to SubFolderName, joined by "/".
+        [BsonIgnore]
+        public string? FolderName { get; set; }
+
+        [BsonIgnore]
+        public string? SubFolderName { get; set; }
+
+        [BsonIgnore]
+        public string? SubFolderPath { get; set; }
 
         // Flash Notifications only: "Paid" (only students who bought the course / batch) or "Free" (everyone). It is a shortcut for
         // the audience: Paid sets audienceType to Batch (batchId given) or Course, Free sets it to All. Null on Job Notifications

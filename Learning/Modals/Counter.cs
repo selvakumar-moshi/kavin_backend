@@ -6,7 +6,7 @@ namespace LearningBackendAPI.Models
     public class Counter
     {
         [BsonId]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("seq")]
         public long Seq { get; set; }

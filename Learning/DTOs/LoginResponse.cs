@@ -4,8 +4,8 @@ namespace LearningBackendAPI.DTOs
 {
     public class LoginResponse
     {
-        public string Token { get; set; }
-        public UserDto User { get; set; }
+        public string Token { get; set; } = null!;
+        public UserDto User { get; set; } = null!;
         // True when the user logged in with an admin-issued temporary password; the app should open the
         // Reset Password screen instead of the dashboard until POST /api/Auth/change-password succeeds
         public bool MustChangePassword { get; set; }
@@ -14,14 +14,14 @@ namespace LearningBackendAPI.DTOs
     public class UserDto
     {
         [JsonPropertyName("userId")]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
         public string? ApplicationNo { get; set; }
-        public string FirstName { get; set; }
-        public string LastName { get; set; }
-        public string Email { get; set; }
-        public string PhoneNumber { get; set; }
+        public string FirstName { get; set; } = null!;
+        public string LastName { get; set; } = null!;
+        public string Email { get; set; } = null!;
+        public string PhoneNumber { get; set; } = null!;
         public string? District { get; set; }
-        public string Role { get; set; }
+        public string Role { get; set; } = null!;
         public string ProfileImage { get; set; } = "";
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }

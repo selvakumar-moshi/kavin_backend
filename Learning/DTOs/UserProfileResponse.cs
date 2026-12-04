@@ -6,14 +6,14 @@ namespace LearningBackendAPI.DTOs
     public class UserProfileResponse
     {
         [JsonPropertyName("userId")]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
         public string? ApplicationNo { get; set; }
-        public string FirstName { get; set; }
-        public string LastName { get; set; }
-        public string Email { get; set; }
-        public string PhoneNumber { get; set; }
+        public string FirstName { get; set; } = null!;
+        public string LastName { get; set; } = null!;
+        public string Email { get; set; } = null!;
+        public string PhoneNumber { get; set; } = null!;
         public string? District { get; set; }
-        public string Role { get; set; }
+        public string Role { get; set; } = null!;
         public string ProfileImage { get; set; } = "";
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
@@ -32,8 +32,8 @@ namespace LearningBackendAPI.DTOs
     // amount, payment and status, so a later price change never touches what an earlier batch was bought for.
     public class EnrolledCourseDto
     {
-        public string CourseId { get; set; }
-        public string CourseName { get; set; }
+        public string CourseId { get; set; } = null!;
+        public string CourseName { get; set; } = null!;
         public List<EnrolledBatchDto> Batches { get; set; } = new();
 
         // Batches of this course the student can still be added to or moved to (admin view only): not ended, and not
@@ -43,7 +43,7 @@ namespace LearningBackendAPI.DTOs
 
     public class EnrolledBatchDto
     {
-        public string EnrollmentId { get; set; }
+        public string EnrollmentId { get; set; } = null!;
         public string? BatchId { get; set; }
         public string? BatchTitle { get; set; }
         // The batch's PDF, if the admin attached one
@@ -62,7 +62,7 @@ namespace LearningBackendAPI.DTOs
         public string? PaymentMethod { get; set; }
         public string? TransactionReference { get; set; }
         public string? PaymentScreenshot { get; set; }
-        public string EnrollmentStatus { get; set; }
+        public string EnrollmentStatus { get; set; } = null!;
         public DateTime? VerifiedAt { get; set; }
         public DateTime EnrolledAt { get; set; }
         // Set when the admin moved the student into this batch from another one
@@ -78,8 +78,8 @@ namespace LearningBackendAPI.DTOs
 
     public class AllowedBatchDto
     {
-        public string BatchId { get; set; }
-        public string Title { get; set; }
+        public string BatchId { get; set; } = null!;
+        public string Title { get; set; } = null!;
         public DateTime BatchFrom { get; set; }
         public DateTime BatchTo { get; set; }
     }

@@ -4,17 +4,17 @@ namespace LearningBackendAPI.Helpers
 {
     public class ResponseHelper
     {
-        public ApiResponse<T> Success<T>(T data, string message = "Success")
+        public ApiResponse<T> Success<T>(T? data, string message = "Success")
         {
             return ApiResponse<T>.SuccessResponse(data, message);
         }
 
-        public ApiResponse<T> Error<T>(string message, List<string> errors = null)
+        public ApiResponse<T> Error<T>(string message, List<string>? errors = null)
         {
             return ApiResponse<T>.ErrorResponse(message, errors);
         }
 
-        public ApiResponse<T> Created<T>(T data, string message = "Resource created successfully")
+        public ApiResponse<T> Created<T>(T? data, string message = "Resource created successfully")
         {
             return ApiResponse<T>.SuccessResponse(data, message);
         }
@@ -24,7 +24,7 @@ namespace LearningBackendAPI.Helpers
             return ApiResponse<T>.ErrorResponse(message);
         }
 
-        public ApiResponse<T> BadRequest<T>(string message, List<string> errors = null)
+        public ApiResponse<T> BadRequest<T>(string message, List<string>? errors = null)
         {
             return ApiResponse<T>.ErrorResponse(message, errors);
         }

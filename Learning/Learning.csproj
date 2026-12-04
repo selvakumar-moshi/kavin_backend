@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.S3" Version="4.0.102.4" />
+    <!-- MongoDB.Driver pulls in SecurityToken 3.x, which wants AWSSDK.Core 3.x while AWSSDK.S3 4.x needs Core 4.x -->
+    <PackageReference Include="AWSSDK.SecurityToken" Version="4.0.5" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="FirebaseAdmin" Version="3.7.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
@@ -19,7 +21,7 @@
     <PackageReference Include="MongoDB.Driver" Version="2.22.0" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="7.0.3" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="7.1.2" />
     <PackageReference Include="FluentValidation" Version="11.8.0" />
   </ItemGroup>
 

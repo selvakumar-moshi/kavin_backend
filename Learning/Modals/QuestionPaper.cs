@@ -8,22 +8,22 @@ namespace LearningBackendAPI.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("title")]
-        public string Title { get; set; }
+        public string Title { get; set; } = null!;
 
         [BsonElement("description")]
-        public string Description { get; set; }
+        public string Description { get; set; } = null!;
 
         [BsonElement("pdfUrl")]
-        public string PdfUrl { get; set; }
+        public string PdfUrl { get; set; } = null!;
 
         [BsonElement("pdfFileName")]
-        public string PdfFileName { get; set; }
+        public string PdfFileName { get; set; } = null!;
 
         [BsonElement("courseId")]
-        public string CourseId { get; set; }
+        public string CourseId { get; set; } = null!;
 
         [BsonElement("batchId")]
         public string? BatchId { get; set; }
@@ -32,7 +32,7 @@ namespace LearningBackendAPI.Models
         public string? BatchTitle { get; set; }
 
         [BsonElement("materialToView")]
-        public string MaterialToView { get; set; }
+        public string MaterialToView { get; set; } = null!;
 
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }

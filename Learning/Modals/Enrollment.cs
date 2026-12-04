@@ -46,16 +46,16 @@ namespace LearningBackendAPI.Models
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
         [JsonPropertyName("enrollmentId")]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("userId")]
-        public string UserId { get; set; }
+        public string UserId { get; set; } = null!;
 
         [BsonElement("courseId")]
-        public string CourseId { get; set; }
+        public string CourseId { get; set; } = null!;
 
         [BsonElement("courseName")]
-        public string CourseName { get; set; }
+        public string CourseName { get; set; } = null!;
 
         [BsonElement("batchId")]
         public string? BatchId { get; set; }
@@ -148,7 +148,7 @@ namespace LearningBackendAPI.Models
         public string? PushMessage { get; set; }
 
         [BsonElement("status")]
-        public string Status { get; set; }
+        public string Status { get; set; } = null!;
 
         [BsonElement("verifiedAt")]
         public DateTime? VerifiedAt { get; set; }

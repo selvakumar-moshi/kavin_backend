@@ -26,7 +26,7 @@ namespace LearningBackendAPI.Controllers
 
         /// <summary>
         /// Create a new notification (Admin only). Every field is optional: notificationType ("Flash Notification" -
-        /// the default - "Job Notification" or "Agency Notification" - whose logo is the file, an image), title, description, link, startDate, endDate, pushStartDate / pushEndDate (when
+        /// the default - "Job Notification" or "Agency Notification" - whose logo is the file, an image; it can also be filed with folderId / subFolderId, returned with folderName, subFolderName and subFolderPath), title, description, link, startDate, endDate, pushStartDate / pushEndDate (when
         /// students can see it). A Job Notification always goes to everyone (courseType, courseId, batchId are ignored); a push goes
         /// out only when sendPush is true; userId / userIds on their own send it to just those students. Sent as multipart/form-data so an optional "file" (PDF, or JPG / PNG / WEBP
         /// image, up to 10 MB) can be attached; the response carries attachmentUrl and attachmentName.

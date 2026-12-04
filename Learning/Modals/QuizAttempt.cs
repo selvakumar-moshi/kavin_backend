@@ -18,10 +18,10 @@ namespace LearningBackendAPI.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("quizId")]
-        public string QuizId { get; set; }
+        public string QuizId { get; set; } = null!;
 
         [BsonElement("quizVersion")]
         public int QuizVersion { get; set; }
@@ -30,7 +30,7 @@ namespace LearningBackendAPI.Models
         public List<QuizQuestionItem> QuestionsSnapshot { get; set; } = new();
 
         [BsonElement("userId")]
-        public string UserId { get; set; }
+        public string UserId { get; set; } = null!;
 
         // The student's batch at the moment they submitted, so results stay attached to that
         // batch even if the quiz is later moved to a different one.

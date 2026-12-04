@@ -9,13 +9,13 @@ namespace LearningBackendAPI.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("userId")]
-        public string UserId { get; set; }
+        public string UserId { get; set; } = null!;
 
         [BsonElement("token")]
-        public string Token { get; set; }
+        public string Token { get; set; } = null!;
 
         [BsonElement("platform")]
         public string? Platform { get; set; }

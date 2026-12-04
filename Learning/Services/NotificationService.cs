@@ -18,6 +18,7 @@ namespace LearningBackendAPI.Services
         private readonly ICourseRepository _courseRepository;
         private readonly IBatchRepository _batchRepository;
         private readonly IUserRepository _userRepository;
+        private readonly IFolderService _folderService;
 
         public NotificationService(
             INotificationRepository notificationRepository,
@@ -26,8 +27,10 @@ namespace LearningBackendAPI.Services
             ISyllabusWiseRepository syllabusWiseRepository,
             ICourseRepository courseRepository,
             IBatchRepository batchRepository,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            IFolderService folderService)
         {
+            _folderService = folderService;
             _userRepository = userRepository;
             _courseRepository = courseRepository;
             _batchRepository = batchRepository;
@@ -171,9 +174,11 @@ namespace LearningBackendAPI.Services
             var isAgency = type == Constants.NotificationTypes.Agency;
             EnsureValidDateRange(isJob ? request.StartDate : null, isJob ? request.EndDate : null);
             ValidateAttachment(request.File);
+            FolderSelection folder = new();
             if (isAgency)
             {
                 ValidateAgency(request.File);
+                folder = await _folderService.ValidateAsync(request.FolderId, request.SubFolderId);
             }
 
             var notification = new Notification
@@ -182,6 +187,8 @@ namespace LearningBackendAPI.Services
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 Link = string.IsNullOrWhiteSpace(request.Link) ? null : request.Link.Trim(),
                 NotificationType = type,
+                FolderId = folder.FolderId,
+                SubFolderId = folder.SubFolderId,
                 StartDate = isJob ? request.StartDate : null,
                 EndDate = isJob ? request.EndDate : null,
                 PushStartDate = isJob || isAgency ? null : ToUtc(request.PushStartDate),
@@ -228,7 +235,9 @@ namespace LearningBackendAPI.Services
 
             try
             {
-                return await _notificationRepository.CreateAsync(notification);
+                var created = await _notificationRepository.CreateAsync(notification);
+                await AddFolderDetailsAsync(new[] { created });
+                return created;
             }
             catch
             {
@@ -325,6 +334,20 @@ namespace LearningBackendAPI.Services
             if (notification.NotificationType == Constants.NotificationTypes.Agency)
             {
                 ValidateAgency(request.File, HasFile(request.File) ? null : notification.AttachmentName);
+                if (!string.IsNullOrWhiteSpace(request.FolderId) || !string.IsNullOrWhiteSpace(request.SubFolderId))
+                {
+                    var folder = await _folderService.ValidateAsync(
+                        string.IsNullOrWhiteSpace(request.FolderId) ? notification.FolderId : request.FolderId,
+                        request.SubFolderId);
+                    notification.FolderId = folder.FolderId;
+                    notification.SubFolderId = folder.SubFolderId;
+                }
+            }
+            else
+            {
+                // Only an Agency Notification is filed under a folder
+                notification.FolderId = null;
+                notification.SubFolderId = null;
             }
 
             // A Job Notification always goes to everyone; courseType / audience / users only apply to Flash Notifications.
@@ -412,7 +435,33 @@ namespace LearningBackendAPI.Services
             {
                 await _fileStorageService.DeleteAsync(oldKey);
             }
+            await AddFolderDetailsAsync(new[] { notification });
             return notification;
+        }
+
+        private async Task<Notification> WithFolderDetailsAsync(Notification notification)
+        {
+            await AddFolderDetailsAsync(new[] { notification });
+            return notification;
+        }
+
+        // Folder / sub folder names and the sub folder path, looked up from the folder tree
+        private async Task AddFolderDetailsAsync(IEnumerable<Notification> notifications)
+        {
+            var filed = notifications.Where(n => n.FolderId != null).ToList();
+            if (filed.Count == 0)
+            {
+                return;
+            }
+
+            var names = await _folderService.GetNodeNamesAsync(filed.SelectMany(n => new[] { n.FolderId, n.SubFolderId }));
+            var paths = await _folderService.GetSubFolderPathsAsync(filed.Select(n => n.SubFolderId));
+            foreach (var n in filed)
+            {
+                n.FolderName = names.GetValueOrDefault(n.FolderId!);
+                n.SubFolderName = n.SubFolderId != null ? names.GetValueOrDefault(n.SubFolderId) : null;
+                n.SubFolderPath = n.SubFolderId != null ? paths.GetValueOrDefault(n.SubFolderId) : null;
+            }
         }
 
         public async Task<bool> DeleteNotificationAsync(string id)
@@ -549,7 +598,7 @@ namespace LearningBackendAPI.Services
             {
                 throw new InvalidOperationException("This notification's push is being sent right now");
             }
-            return await _notificationRepository.GetByIdAsync(id);
+            return await WithFolderDetailsAsync(await _notificationRepository.GetByIdAsync(id));
         }
 
         public async Task<Notification> CancelPushAsync(string id)
@@ -560,7 +609,7 @@ namespace LearningBackendAPI.Services
             {
                 throw new InvalidOperationException($"Only a scheduled push can be cancelled (this one is {notification.PushStatus})");
             }
-            return await _notificationRepository.GetByIdAsync(id);
+            return await WithFolderDetailsAsync(await _notificationRepository.GetByIdAsync(id));
         }
 
         // A student sees a notification when its audience covers them
@@ -628,7 +677,9 @@ namespace LearningBackendAPI.Services
             notifications = notifications.OrderByDescending(n => n.PushStartDate ?? n.StartDate ?? n.CreatedAt).ToList();
 
             var filtered = TextSearchHelper.ApplyFilter(notifications, searchTerm, globalFilter, SearchFields, DefaultSearchFields);
-            return PagingHelper.ToPagedResult(filtered, pageNumber, pageSize);
+            var page = PagingHelper.ToPagedResult(filtered, pageNumber, pageSize);
+            await AddFolderDetailsAsync(page.Items);
+            return page;
         }
     }
 }

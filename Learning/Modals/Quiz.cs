@@ -16,7 +16,7 @@ namespace LearningBackendAPI.Models
         public string? PassageQuiz { get; set; }
 
         [BsonElement("questionText")]
-        public string QuestionText { get; set; }
+        public string QuestionText { get; set; } = null!;
 
         [BsonElement("questionImageUrl")]
         public string? QuestionImageUrl { get; set; }
@@ -25,7 +25,7 @@ namespace LearningBackendAPI.Models
         public string? QuestionImageKey { get; set; }
 
         [BsonElement("optionA")]
-        public string OptionA { get; set; }
+        public string OptionA { get; set; } = null!;
 
         [BsonElement("optionAImageUrl")]
         public string? OptionAImageUrl { get; set; }
@@ -34,7 +34,7 @@ namespace LearningBackendAPI.Models
         public string? OptionAImageKey { get; set; }
 
         [BsonElement("optionB")]
-        public string OptionB { get; set; }
+        public string OptionB { get; set; } = null!;
 
         [BsonElement("optionBImageUrl")]
         public string? OptionBImageUrl { get; set; }
@@ -43,7 +43,7 @@ namespace LearningBackendAPI.Models
         public string? OptionBImageKey { get; set; }
 
         [BsonElement("optionC")]
-        public string OptionC { get; set; }
+        public string OptionC { get; set; } = null!;
 
         [BsonElement("optionCImageUrl")]
         public string? OptionCImageUrl { get; set; }
@@ -52,7 +52,7 @@ namespace LearningBackendAPI.Models
         public string? OptionCImageKey { get; set; }
 
         [BsonElement("optionD")]
-        public string OptionD { get; set; }
+        public string OptionD { get; set; } = null!;
 
         [BsonElement("optionDImageUrl")]
         public string? OptionDImageUrl { get; set; }
@@ -72,7 +72,7 @@ namespace LearningBackendAPI.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         // Empty for a Free quiz that was created without a course
         [BsonElement("courseId")]
@@ -88,13 +88,13 @@ namespace LearningBackendAPI.Models
         public string? BatchTitle { get; set; }
 
         [BsonElement("title")]
-        public string Title { get; set; }
+        public string Title { get; set; } = null!;
 
         [BsonElement("description")]
         public string? Description { get; set; }
 
         [BsonElement("status")]
-        public string Status { get; set; }
+        public string Status { get; set; } = null!;
 
         // Most times one student may submit this quiz (per publish version); null on older quizzes = 1
         [BsonElement("quizAttempt")]
@@ -163,7 +163,7 @@ namespace LearningBackendAPI.Models
         public List<LearningBackendAPI.DTOs.FolderNodeInfo>? SubFolderPathNodes { get; set; }
 
         [BsonElement("quizToView")]
-        public string QuizToView { get; set; }
+        public string QuizToView { get; set; } = null!;
 
         // Set at publish time: each student sees the questions in their own (stable) shuffled order
         [BsonElement("shuffleQuestions")]

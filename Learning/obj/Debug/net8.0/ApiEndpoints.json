@@ -768,6 +768,16 @@
         "IsRequired": false
       },
       {
+        "Name": "FolderId",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "SubFolderId",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
         "Name": "CourseType",
         "Type": "System.String",
         "IsRequired": false
@@ -861,6 +871,16 @@
       {
         "Name": "File",
         "Type": "Microsoft.AspNetCore.Http.IFormFile",
+        "IsRequired": false
+      },
+      {
+        "Name": "FolderId",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "SubFolderId",
+        "Type": "System.String",
         "IsRequired": false
       },
       {

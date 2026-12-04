@@ -18,7 +18,7 @@ namespace LearningBackendAPI.Services
         public string GenerateToken(User user)
         {
             var tokenHandler = new JwtSecurityTokenHandler();
-            var key = Encoding.ASCII.GetBytes(_configuration["Jwt:Secret"]);
+            var key = Encoding.ASCII.GetBytes(_configuration["Jwt:Secret"] ?? throw new InvalidOperationException("Jwt:Secret is not configured"));
             var expiryDays = int.Parse(_configuration["Jwt:ExpiryDays"] ?? "60");
 
             var claims = new List<Claim>

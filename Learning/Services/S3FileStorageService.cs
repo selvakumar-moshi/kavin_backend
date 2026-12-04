@@ -108,7 +108,7 @@ namespace LearningBackendAPI.Services
             return (url, key);
         }
 
-        public async Task DeleteAsync(string key)
+        public async Task DeleteAsync(string? key)
         {
             if (string.IsNullOrWhiteSpace(key))
             {

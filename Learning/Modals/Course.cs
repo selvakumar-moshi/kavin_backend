@@ -8,13 +8,13 @@ namespace LearningBackendAPI.Models
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string Id { get; set; } = null!;
 
         [BsonElement("courseName")]
-        public string CourseName { get; set; }
+        public string CourseName { get; set; } = null!;
 
         [BsonElement("courseDescription")]
-        public string CourseDescription { get; set; }
+        public string CourseDescription { get; set; } = null!;
 
         [BsonElement("courseAmount")]
         public decimal CourseAmount { get; set; }

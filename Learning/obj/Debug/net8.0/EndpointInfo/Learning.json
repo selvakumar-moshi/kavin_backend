@@ -1213,6 +1213,12 @@
                     "type": "string",
                     "format": "binary"
                   },
+                  "FolderId": {
+                    "type": "string"
+                  },
+                  "SubFolderId": {
+                    "type": "string"
+                  },
                   "CourseType": {
                     "type": "string"
                   },
@@ -1267,6 +1273,12 @@
                   "style": "form"
                 },
                 "File": {
+                  "style": "form"
+                },
+                "FolderId": {
+                  "style": "form"
+                },
+                "SubFolderId": {
                   "style": "form"
                 },
                 "CourseType": {
@@ -1353,6 +1365,12 @@
                     "type": "string",
                     "format": "binary"
                   },
+                  "FolderId": {
+                    "type": "string"
+                  },
+                  "SubFolderId": {
+                    "type": "string"
+                  },
                   "RemoveFile": {
                     "type": "boolean"
                   },
@@ -1410,6 +1428,12 @@
                   "style": "form"
                 },
                 "File": {
+                  "style": "form"
+                },
+                "FolderId": {
+                  "style": "form"
+                },
+                "SubFolderId": {
                   "style": "form"
                 },
                 "RemoveFile": {

@@ -38,7 +38,7 @@ namespace LearningBackendAPI.Repositories
 
         public async Task<List<Quiz>> GetByCourseIdsAsync(List<string> courseIds)
         {
-            return await _quizzes.Find(q => courseIds.Contains(q.CourseId)).ToListAsync();
+            return await _quizzes.Find(q => courseIds.Contains(q.CourseId!)).ToListAsync();
         }
 
         public async Task<Quiz> CreateAsync(Quiz quiz)
