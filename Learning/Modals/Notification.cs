@@ -132,6 +132,15 @@ namespace LearningBackendAPI.Models
         [BsonElement("pushError")]
         public string? PushError { get; set; }
 
+        // System Notifications (automatic pushes): the data keys the push carried (type, courseId, batchId, status ...)
+        [BsonElement("data")]
+        public Dictionary<string, string>? Data { get; set; }
+
+        // Students who deleted it from their own list. Only hides it for them; never returned.
+        [BsonElement("hiddenBy")]
+        [JsonIgnore]
+        public List<string>? HiddenBy { get; set; }
+
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 

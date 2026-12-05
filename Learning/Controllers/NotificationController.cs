@@ -96,14 +96,20 @@ namespace LearningBackendAPI.Controllers
         }
 
         /// <summary>
-        /// Delete a notification (Admin only)
+        /// Admin: delete the notification for everyone. A student (the mobile app): remove it from their own list only -
+        /// nobody else loses it. Works for every type, including System Notifications.
         /// </summary>
         [HttpDelete("{id}")]
-        [Authorize(Roles = Constants.Roles.Admin)]
         public async Task<IActionResult> DeleteNotification(string id)
         {
             try
             {
+                if (!User.IsInRole(Constants.Roles.Admin))
+                {
+                    await _notificationService.DismissForUserAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+                    return Ok(_responseHelper.Success<object>(null, "Notification removed from your list"));
+                }
+
                 var result = await _notificationService.DeleteNotificationAsync(id);
                 if (result)
                 {

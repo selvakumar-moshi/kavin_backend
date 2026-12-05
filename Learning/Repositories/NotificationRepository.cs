@@ -44,6 +44,11 @@ namespace LearningBackendAPI.Repositories
             return result.DeletedCount > 0;
         }
 
+        public async Task AddHiddenByAsync(string id, string userId)
+        {
+            await _notifications.UpdateOneAsync(n => n.Id == id, Builders<Notification>.Update.AddToSet(n => n.HiddenBy, userId));
+        }
+
         public async Task<List<string>> GetDuePushIdsAsync(DateTime now)
             => await _notifications
                 .Find(n => n.PushStatus == Constants.PushStatuses.Scheduled && n.PushScheduledAt <= now)

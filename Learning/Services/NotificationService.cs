@@ -486,6 +486,15 @@ namespace LearningBackendAPI.Services
             return deleted;
         }
 
+        public async Task DismissForUserAsync(string id, string userId)
+        {
+            if (await _notificationRepository.GetByIdAsync(id) == null)
+            {
+                throw new KeyNotFoundException(Constants.Messages.NotificationNotFound);
+            }
+            await _notificationRepository.AddHiddenByAsync(id, userId);
+        }
+
         private static bool HasFile(IFormFile? file) => file != null && file.Length > 0;
 
         private static readonly string[] LogoExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
@@ -632,6 +641,9 @@ namespace LearningBackendAPI.Services
             var batchIds = verified.Where(e => e.BatchId != null).Select(e => e.BatchId!).ToHashSet();
             var hasSyllabusPayment = (await _syllabusWiseRepository.GetVerifiedPaymentsAsync(userId)).Count > 0;
 
+            // Ones the student deleted from their own list
+            notifications = notifications.Where(n => n.HiddenBy == null || !n.HiddenBy.Contains(userId)).ToList();
+
             return notifications.Where(n => n.AudienceType switch
             {
                 Constants.NotificationAudiences.Course => n.CourseId != null && courseIds.Contains(n.CourseId),
@@ -671,8 +683,20 @@ namespace LearningBackendAPI.Services
                 notifications.ForEach(HidePushDetails);
             }
 
+            // System Notifications (one per automatic push) would flood the admin's list, so admins only get them when they ask for them
+            var wantsSystem = !string.IsNullOrWhiteSpace(notificationType)
+                && notificationType.Replace(" ", "").Equals("systemnotification", StringComparison.OrdinalIgnoreCase);
+            if (isAdmin && !wantsSystem)
+            {
+                notifications = notifications.Where(n => n.NotificationType != Constants.NotificationTypes.System).ToList();
+            }
+
             // Left out, empty or "all" = every type
-            if (!string.IsNullOrWhiteSpace(notificationType) && !notificationType.Trim().Equals("all", StringComparison.OrdinalIgnoreCase))
+            if (wantsSystem)
+            {
+                notifications = notifications.Where(n => n.NotificationType == Constants.NotificationTypes.System).ToList();
+            }
+            else if (!string.IsNullOrWhiteSpace(notificationType) && !notificationType.Trim().Equals("all", StringComparison.OrdinalIgnoreCase))
             {
                 var type = Constants.NotificationTypes.Normalize(notificationType)
                     ?? throw new InvalidOperationException(Constants.NotificationTypes.InvalidTypeMessage);
