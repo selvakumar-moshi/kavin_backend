@@ -126,6 +126,10 @@
             public const string Job = "Job Notification";
             public const string Agency = "Agency Notification";
 
+            // The notificationType on pushes the system sends itself (course / batch / enrollment / syllabus payment). Not an
+            // admin-creatable type: those pushes are never saved as Notification records, so it is deliberately left out of Normalize.
+            public const string System = "System Notification";
+
             public const string InvalidTypeMessage = "Notification type must be \"Flash Notification\", \"Job Notification\" or \"Agency Notification\"";
 
             // Accepts the dropdown labels in any case/spacing: "Flash Notification", "flash", "JobNotification" ...

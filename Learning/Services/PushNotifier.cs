@@ -41,7 +41,12 @@ namespace LearningBackendAPI.Services
                     return (Constants.PushStatuses.Failed, "The student has no registered device");
                 }
 
-                var result = await _pushSender.SendAsync(tokens, new PushMessage(title, body, null, data ?? new Dictionary<string, string>()));
+                // Every system push says what it is, so the app doesn't file it under a default type (e.g. Flash)
+                var payload = new Dictionary<string, string>(data ?? new Dictionary<string, string>())
+                {
+                    ["notificationType"] = Constants.NotificationTypes.System
+                };
+                var result = await _pushSender.SendAsync(tokens, new PushMessage(title, body, null, payload));
                 if (result.InvalidTokens.Count > 0)
                 {
                     await _deviceTokenRepository.RemoveTokensAsync(result.InvalidTokens);
