@@ -5,7 +5,7 @@ using MongoDB.Bson.Serialization.Attributes;
 namespace LearningBackendAPI.Models
 {
     [BsonIgnoreExtraElements]
-    public class Notification
+    public class Notification : LearningBackendAPI.DTOs.IFolderTrail
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
@@ -59,6 +59,17 @@ namespace LearningBackendAPI.Models
 
         [BsonIgnore]
         public string? SubFolderPath { get; set; }
+
+        // Also looked up on read: the pictures for the folder, the sub folder, and every level of SubFolderPath
+        // ([{ id, name, imageUrl }, ...], first level down to the sub folder) - the same as on quizzes
+        [BsonIgnore]
+        public string? FolderImageUrl { get; set; }
+
+        [BsonIgnore]
+        public string? SubFolderImageUrl { get; set; }
+
+        [BsonIgnore]
+        public List<LearningBackendAPI.DTOs.FolderNodeInfo>? SubFolderPathNodes { get; set; }
 
         // Flash Notifications only: "Paid" (only students who bought the course / batch) or "Free" (everyone). It is a shortcut for
         // the audience: Paid sets audienceType to Batch (batchId given) or Course, Free sets it to All. Null on Job Notifications

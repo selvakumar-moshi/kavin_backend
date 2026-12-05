@@ -456,8 +456,14 @@ namespace LearningBackendAPI.Services
 
             var names = await _folderService.GetNodeNamesAsync(filed.SelectMany(n => new[] { n.FolderId, n.SubFolderId }));
             var paths = await _folderService.GetSubFolderPathsAsync(filed.Select(n => n.SubFolderId));
+            var chains = await _folderService.GetSubFolderChainsAsync(filed.Select(n => n.SubFolderId));
+            var folderImages = await _folderService.GetFolderImagesAsync(filed.Select(n => n.FolderId));
             foreach (var n in filed)
             {
+                n.FolderImageUrl = folderImages.GetValueOrDefault(n.FolderId!);
+                var chain = n.SubFolderId != null ? chains.GetValueOrDefault(n.SubFolderId) : null;
+                n.SubFolderPathNodes = chain;
+                n.SubFolderImageUrl = chain?.LastOrDefault()?.ImageUrl;
                 n.FolderName = names.GetValueOrDefault(n.FolderId!);
                 n.SubFolderName = n.SubFolderId != null ? names.GetValueOrDefault(n.SubFolderId) : null;
                 n.SubFolderPath = n.SubFolderId != null ? paths.GetValueOrDefault(n.SubFolderId) : null;
