@@ -97,5 +97,14 @@ namespace LearningBackendAPI.Controllers
         [Authorize(Roles = Constants.Roles.Admin)]
         public Task<IActionResult> UpdatePaymentStatus(string id, [FromBody] SyllabusWisePaymentStatusRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.UpdatePaymentStatusAsync(id, request, CurrentUserId), "Payment status updated successfully")));
+
+        /// <summary>
+        /// Admin: delete several syllabus plans in one call (body: { "ids": [...] }, up to 100). Each id is deleted on its own with the
+        /// same rules as DELETE /{id}, so some can succeed while others fail - see "deleted" and "failed" in the response.
+        /// </summary>
+        [HttpPost("bulk-delete")]
+        [Authorize(Roles = Constants.Roles.Admin)]
+        public Task<IActionResult> BulkDelete([FromBody] BulkDeleteRequest request) =>
+            this.BulkDeleteAsync(_responseHelper, request, id => _service.DeletePlanAsync(id), "syllabus plan");
     }
 }

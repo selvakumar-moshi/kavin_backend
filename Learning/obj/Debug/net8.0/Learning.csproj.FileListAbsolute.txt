@@ -138,3 +138,11 @@ C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.runtimeconfig.
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.dll
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\out_chk\Learning.pdb
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\buildcheck\Learning.runtimeconfig.dev.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\943697606788\scratchpad\build\appsettings.Development.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\943697606788\scratchpad\build\appsettings.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\943697606788\scratchpad\build\Learning.exe
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\943697606788\scratchpad\build\Learning.deps.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\943697606788\scratchpad\build\Learning.runtimeconfig.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\943697606788\scratchpad\build\Learning.runtimeconfig.dev.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\943697606788\scratchpad\build\Learning.dll
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\943697606788\scratchpad\build\Learning.pdb

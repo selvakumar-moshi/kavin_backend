@@ -189,5 +189,22 @@ namespace LearningBackendAPI.Controllers
                 return BadRequest(_responseHelper.BadRequest<object>(ex.Message));
             }
         }
+
+        /// <summary>
+        /// Delete several notifications in one call (body: { "ids": [...] }, up to 100). Admin: deletes them for everyone.
+        /// A student (the mobile app): removes them from their own list only. Each id is handled on its own, so some can
+        /// succeed while others fail - see "deleted" and "failed" in the response.
+        /// </summary>
+        [HttpPost("bulk-delete")]
+        public Task<IActionResult> BulkDelete([FromBody] BulkDeleteRequest request)
+        {
+            if (!User.IsInRole(Constants.Roles.Admin))
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+                return this.BulkDeleteAsync(_responseHelper, request, id => _notificationService.DismissForUserAsync(id, userId), "notification");
+            }
+            return this.BulkDeleteAsync(_responseHelper, request,
+                new Func<string, Task<bool>>(_notificationService.DeleteNotificationAsync).OrFail("notification"), "notification");
+        }
     }
 }

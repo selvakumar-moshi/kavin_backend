@@ -126,11 +126,16 @@
             public const string Job = "Job Notification";
             public const string Agency = "Agency Notification";
 
-            // The notificationType on pushes the system sends itself (course / batch / enrollment / syllabus payment). Not an
-            // admin-creatable type: those pushes are never saved as Notification records, so it is deliberately left out of Normalize.
+            // The notificationType on pushes the system sends itself (course / batch / enrollment / syllabus payment), which the app
+            // lists in the bell. Admins can also create one (e.g. "new quiz added"): it then works like a Flash Notification - same
+            // audience and push window - but is filed as System, so it lands in the bell.
             public const string System = "System Notification";
 
-            public const string InvalidTypeMessage = "Notification type must be \"Flash Notification\", \"Job Notification\" or \"Agency Notification\"";
+            public const string InvalidTypeMessage = "Notification type must be \"Flash Notification\", \"Job Notification\", \"Agency Notification\" or \"System Notification\"";
+
+            // Types that go to a chosen audience (courseType / audienceType / users) and use pushStartDate / pushEndDate.
+            // Job and Agency Notifications always go to everyone.
+            public static bool HasAudience(string? type) => type == Flash || type == System;
 
             // Accepts the dropdown labels in any case/spacing: "Flash Notification", "flash", "JobNotification" ...
             // "Push Notification" is the old name for Flash and is still accepted (and matches notifications saved under it)
@@ -142,6 +147,7 @@
                     "flash" or "flashnotification" or "push" or "pushnotification" => Flash,
                     "job" or "jobnotification" => Job,
                     "agency" or "agencynotification" => Agency,
+                    "system" or "systemnotification" => System,
                     _ => null
                 };
             }

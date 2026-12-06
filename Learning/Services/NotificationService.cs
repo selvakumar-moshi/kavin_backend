@@ -19,6 +19,13 @@ namespace LearningBackendAPI.Services
         private readonly IBatchRepository _batchRepository;
         private readonly IUserRepository _userRepository;
         private readonly IFolderService _folderService;
+        private readonly IModuleRepository _moduleRepository;
+        private readonly IQuizRepository _quizRepository;
+        private readonly IStudyMaterialRepository _studyMaterialRepository;
+        private readonly IVideoMaterialRepository _videoMaterialRepository;
+        private readonly IQuestionPaperRepository _questionPaperRepository;
+        private readonly ILiveClassRepository _liveClassRepository;
+        private readonly ISyllabusMaterialRepository _syllabusMaterialRepository;
 
         public NotificationService(
             INotificationRepository notificationRepository,
@@ -28,8 +35,22 @@ namespace LearningBackendAPI.Services
             ICourseRepository courseRepository,
             IBatchRepository batchRepository,
             IUserRepository userRepository,
-            IFolderService folderService)
+            IFolderService folderService,
+            IModuleRepository moduleRepository,
+            IQuizRepository quizRepository,
+            IStudyMaterialRepository studyMaterialRepository,
+            IVideoMaterialRepository videoMaterialRepository,
+            IQuestionPaperRepository questionPaperRepository,
+            ILiveClassRepository liveClassRepository,
+            ISyllabusMaterialRepository syllabusMaterialRepository)
         {
+            _moduleRepository = moduleRepository;
+            _quizRepository = quizRepository;
+            _studyMaterialRepository = studyMaterialRepository;
+            _videoMaterialRepository = videoMaterialRepository;
+            _questionPaperRepository = questionPaperRepository;
+            _liveClassRepository = liveClassRepository;
+            _syllabusMaterialRepository = syllabusMaterialRepository;
             _folderService = folderService;
             _userRepository = userRepository;
             _courseRepository = courseRepository;
@@ -181,8 +202,12 @@ namespace LearningBackendAPI.Services
                 folder = await _folderService.ValidateAsync(request.FolderId, request.SubFolderId);
             }
 
+            var (moduleId, itemId) = await ResolveModuleAsync(request.ModuleId, request.ItemId);
+
             var notification = new Notification
             {
+                ModuleId = moduleId,
+                ItemId = itemId,
                 Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 Link = string.IsNullOrWhiteSpace(request.Link) ? null : request.Link.Trim(),
@@ -197,7 +222,7 @@ namespace LearningBackendAPI.Services
             };
             EnsureValidPushWindow(notification.PushStartDate, notification.PushEndDate);
 
-            if (type != Constants.NotificationTypes.Flash)
+            if (!Constants.NotificationTypes.HasAudience(type))
             {
                 // A Job or Agency Notification always goes to everyone: courseType, audienceType, courseId, batchId and users are ignored
                 ApplyAudience(notification, Constants.NotificationAudiences.All, null, null, null);
@@ -331,6 +356,14 @@ namespace LearningBackendAPI.Services
             EnsureValidPushWindow(notification.PushStartDate, notification.PushEndDate);
             ValidateAttachment(request.File);
 
+            if (request.ModuleId != null || request.ItemId != null)
+            {
+                // "" clears; a module change drops the old item unless a new one comes with it
+                var newModule = request.ModuleId ?? notification.ModuleId;
+                var newItem = request.ItemId ?? (request.ModuleId != null && request.ModuleId != notification.ModuleId ? null : notification.ItemId);
+                (notification.ModuleId, notification.ItemId) = await ResolveModuleAsync(newModule, newItem);
+            }
+
             if (notification.NotificationType == Constants.NotificationTypes.Agency)
             {
                 ValidateAgency(request.File, HasFile(request.File) ? null : notification.AttachmentName);
@@ -355,7 +388,7 @@ namespace LearningBackendAPI.Services
             var courseId = request.CourseId;
             var batchId = request.BatchId;
             var users = MergeUsers(request.UserIds, request.UserId);
-            if (notification.NotificationType != Constants.NotificationTypes.Flash)
+            if (!Constants.NotificationTypes.HasAudience(notification.NotificationType))
             {
                 notification.CourseType = null;
                 (audienceType, courseId, batchId, users) = (Constants.NotificationAudiences.All, null, null, null);
@@ -446,8 +479,86 @@ namespace LearningBackendAPI.Services
         }
 
         // Folder / sub folder names and the sub folder path, looked up from the folder tree
+        // The module must exist; an item only makes sense inside a module. Empty = none.
+        private async Task<(string? ModuleId, string? ItemId)> ResolveModuleAsync(string? moduleId, string? itemId)
+        {
+            moduleId = string.IsNullOrWhiteSpace(moduleId) ? null : moduleId.Trim();
+            itemId = string.IsNullOrWhiteSpace(itemId) ? null : itemId.Trim();
+            if (moduleId == null)
+            {
+                if (itemId != null)
+                {
+                    throw new InvalidOperationException("ItemId needs a ModuleId");
+                }
+                return (null, null);
+            }
+            var module = MongoDB.Bson.ObjectId.TryParse(moduleId, out _) ? await _moduleRepository.GetByIdAsync(moduleId) : null;
+            if (module == null)
+            {
+                throw new InvalidOperationException("Module not found");
+            }
+            if (itemId != null)
+            {
+                await ValidateItemAsync(module, itemId);
+            }
+            return (moduleId, itemId);
+        }
+
+        // The item must be a real record of the module's itemType (a School Book module with itemType "quiz" needs a quiz id), so
+        // a wrong id is caught when the notification is saved rather than when a student taps it.
+        private async Task ValidateItemAsync(AppModule module, string itemId)
+        {
+            if (string.IsNullOrWhiteSpace(module.ItemType))
+            {
+                throw new InvalidOperationException(
+                    $"The module \"{module.ModuleName}\" has no item type, so it can't open an item - leave ItemId empty or set the module's item type");
+            }
+
+            var itemType = module.ItemType;
+            var exists = MongoDB.Bson.ObjectId.TryParse(itemId, out _) && itemType.ToLowerInvariant() switch
+            {
+                "course" => await _courseRepository.GetByIdAsync(itemId) != null,
+                "batch" => await _batchRepository.GetByIdAsync(itemId) != null,
+                "quiz" => await _quizRepository.GetByIdAsync(itemId) != null,
+                "studymaterial" => await _studyMaterialRepository.GetByIdAsync(itemId) != null,
+                "videomaterial" => await _videoMaterialRepository.GetByIdAsync(itemId) != null,
+                "questionpaper" => await _questionPaperRepository.GetByIdAsync(itemId) != null,
+                "liveclass" => await _liveClassRepository.GetByIdAsync(itemId) != null,
+                "syllabusmaterial" => await _syllabusMaterialRepository.GetByIdAsync(itemId) != null,
+                // An item type added to modules later and not known here: don't block saving
+                _ => true
+            };
+            if (!exists)
+            {
+                throw new InvalidOperationException(
+                    $"ItemId \"{itemId}\" is not a {itemType} - the module \"{module.ModuleName}\" opens a {itemType}, so ItemId must be that {itemType}'s id");
+            }
+        }
+
+        // Module name and route, so the admin panel and the app don't need a second call
+        private async Task AddModuleDetailsAsync(IEnumerable<Notification> notifications)
+        {
+            var linked = notifications.Where(n => n.ModuleId != null).ToList();
+            if (linked.Count == 0)
+            {
+                return;
+            }
+            var modules = (await _moduleRepository.GetAllAsync()).ToDictionary(m => m.Id);
+            foreach (var n in linked)
+            {
+                if (modules.TryGetValue(n.ModuleId!, out var module))
+                {
+                    n.ModuleName = module.ModuleName;
+                    n.ModuleRoute = module.Route;
+                    n.ItemType = module.ItemType;
+                }
+            }
+        }
+
         private async Task AddFolderDetailsAsync(IEnumerable<Notification> notifications)
         {
+            notifications = notifications.ToList();
+            await AddModuleDetailsAsync(notifications);
             var filed = notifications.Where(n => n.FolderId != null).ToList();
             if (filed.Count == 0)
             {

@@ -73,5 +73,14 @@ namespace LearningBackendAPI.Controllers
             await _service.DeleteAsync(id);
             return Ok(_responseHelper.Success<object?>(null, "Syllabus material deleted successfully"));
         });
+
+        /// <summary>
+        /// Admin: delete several syllabus materials in one call (body: { "ids": [...] }, up to 100). Each id is deleted on its own with the
+        /// same rules as DELETE /{id}, so some can succeed while others fail - see "deleted" and "failed" in the response.
+        /// </summary>
+        [HttpPost("bulk-delete")]
+        [Authorize(Roles = Constants.Roles.Admin)]
+        public Task<IActionResult> BulkDelete([FromBody] BulkDeleteRequest request) =>
+            this.BulkDeleteAsync(_responseHelper, request, id => _service.DeleteAsync(id), "syllabus material");
     }
 }

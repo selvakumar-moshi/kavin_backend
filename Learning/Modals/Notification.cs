@@ -42,6 +42,24 @@ namespace LearningBackendAPI.Models
         [JsonIgnore]
         public string? AttachmentKey { get; set; }
 
+        // Where tapping the notification opens: the module (id from GET /api/Module) and, optionally, the card / item inside it.
+        [BsonElement("moduleId")]
+        public string? ModuleId { get; set; }
+
+        [BsonElement("itemId")]
+        public string? ItemId { get; set; }
+
+        // Looked up from the module when the notification is returned; not stored
+        [BsonIgnore]
+        public string? ModuleName { get; set; }
+
+        [BsonIgnore]
+        public string? ModuleRoute { get; set; }
+
+        // The module's itemType: which kind of id itemId is (course, batch, quiz ...)
+        [BsonIgnore]
+        public string? ItemType { get; set; }
+
         // Agency Notifications only: the folder / sub folder (ids from GET /api/Folder) it is filed under. Null on other types.
         [BsonElement("folderId")]
         public string? FolderId { get; set; }

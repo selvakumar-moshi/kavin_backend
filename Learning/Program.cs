@@ -117,6 +117,7 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<ISyllabusMaterialRepository, SyllabusMaterialRepository>();
     services.AddScoped<IDeviceTokenRepository, DeviceTokenRepository>();
     services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
+    services.AddScoped<IModuleRepository, ModuleRepository>();
 
     // Push notifications (FCM): the sender is a singleton (it holds the Firebase app); the scheduler sends queued pushes
     services.AddSingleton<IPushSender, FcmPushSender>();
@@ -161,6 +162,7 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<INotificationService, NotificationService>();
     services.AddScoped<IJwtService, JwtService>();
     services.AddScoped<IAppSettingsService, AppSettingsService>();
+    services.AddScoped<IModuleService, ModuleService>();
 
     // Register Validators (Only Register Validator, CourseValidator removed)
     services.AddScoped<RegisterValidator>();

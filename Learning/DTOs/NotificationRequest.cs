@@ -3,8 +3,9 @@ namespace LearningBackendAPI.DTOs
     public class NotificationCreateRequest
     {
         // Every field is optional. For an "Agency Notification" the logo is the File, and must be an image.
-        // NotificationType: "Flash Notification" (default), "Job Notification" or "Agency Notification". An Agency Notification has no
-        // dates and always goes to everyone.
+        // NotificationType: "Flash Notification" (default), "Job Notification", "Agency Notification" or "System Notification". An Agency
+        // Notification has no dates and always goes to everyone. A System Notification works like Flash (audience, pushStartDate /
+        // pushEndDate) but is filed as System, so the app shows it in the bell.
         public string? NotificationType { get; set; }
         public string? Title { get; set; }
         public string? Description { get; set; }
@@ -13,6 +14,10 @@ namespace LearningBackendAPI.DTOs
         public DateTime? EndDate { get; set; }
         // Optional attachment: a PDF, or a JPG / PNG / WEBP image, up to 10 MB
         public IFormFile? File { get; set; }
+
+        // Where tapping opens, any type: ModuleId from GET /api/Module, and ItemId = the card inside that module (needs a ModuleId)
+        public string? ModuleId { get; set; }
+        public string? ItemId { get; set; }
 
         // Agency Notification only (ignored for other types): ids from GET /api/Folder. SubFolderId is needed when the folder has
         // sub folders, and must be the deepest level.
@@ -53,6 +58,9 @@ namespace LearningBackendAPI.DTOs
         public DateTime? EndDate { get; set; }
         // Passing a file replaces the current attachment
         public IFormFile? File { get; set; }
+        // Where tapping opens (see create). ModuleId "" clears the module and the item; ItemId "" clears just the item.
+        public string? ModuleId { get; set; }
+        public string? ItemId { get; set; }
         // Agency Notification only: sending either one re-files it (see create)
         public string? FolderId { get; set; }
         public string? SubFolderId { get; set; }

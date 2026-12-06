@@ -134,5 +134,14 @@ namespace LearningBackendAPI.Controllers
                 return NotFound(_responseHelper.NotFound<object>(ex.Message));
             }
         }
+
+        /// <summary>
+        /// Admin: delete several video materials in one call (body: { "ids": [...] }, up to 100). Each id is deleted on its own with the
+        /// same rules as DELETE /{id}, so some can succeed while others fail - see "deleted" and "failed" in the response.
+        /// </summary>
+        [HttpPost("bulk-delete")]
+        [Authorize(Roles = Constants.Roles.Admin)]
+        public Task<IActionResult> BulkDelete([FromBody] BulkDeleteRequest request) =>
+            this.BulkDeleteAsync(_responseHelper, request, new Func<string, Task<bool>>(_videoMaterialService.DeleteVideoMaterialAsync).OrFail("video material"), "video material");
     }
 }
