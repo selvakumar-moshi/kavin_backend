@@ -49,9 +49,12 @@ namespace LearningBackendAPI.Models
         [BsonElement("itemId")]
         public string? ItemId { get; set; }
 
-        // Looked up from the module when the notification is returned; not stored
-        [BsonIgnore]
+        // Where tapping opens: any text the admin enters (e.g. "Govnt Job"). Stored as sent and not checked against the modules -
+        // the app decides the screen from it. Notifications saved earlier with only a ModuleId get the module's name on read.
+        [BsonElement("moduleName")]
         public string? ModuleName { get; set; }
+
+        // Looked up from ModuleId when the notification is returned (older notifications only); not stored
 
         [BsonIgnore]
         public string? ModuleRoute { get; set; }
@@ -100,6 +103,11 @@ namespace LearningBackendAPI.Models
         // list for students and is the audience of the push.
         [BsonElement("audienceType")]
         public string AudienceType { get; set; } = Utils.Constants.NotificationAudiences.All;
+
+        // Flash / System Notifications: the Syllabus Wise plan (id from the syllabus wise plans) it belongs to. The app shows it in that
+        // syllabus's section. With courseType Paid and no users picked, only students with a verified payment for this plan get it.
+        [BsonElement("syllabusId")]
+        public string? SyllabusId { get; set; }
 
         [BsonElement("courseId")]
         public string? CourseId { get; set; }

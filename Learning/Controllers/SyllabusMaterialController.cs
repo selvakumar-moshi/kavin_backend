@@ -18,10 +18,23 @@ namespace LearningBackendAPI.Controllers
     public class SyllabusMaterialController : BusinessControllerBase
     {
         private readonly ISyllabusMaterialService _service;
+        private readonly IContentViewService _contentViewService;
 
-        public SyllabusMaterialController(ISyllabusMaterialService service, ResponseHelper responseHelper) : base(responseHelper)
+        public SyllabusMaterialController(ISyllabusMaterialService service, ResponseHelper responseHelper, IContentViewService contentViewService) : base(responseHelper)
         {
             _service = service;
+            _contentViewService = contentViewService;
+        }
+
+        // Students: the "(New)" badge on each material they haven't opened yet
+        private async Task<PagedResult<Models.SyllabusMaterial>> WithIsNewAsync(PagedResult<Models.SyllabusMaterial> page)
+        {
+            if (!IsAdmin)
+            {
+                await _contentViewService.ApplyIsNewAsync(CurrentUserId, Constants.ContentTypes.SyllabusMaterial, page.Items,
+                    m => m.Id, m => m.CreatedAt, (m, isNew) => m.IsNew = isNew);
+            }
+            return page;
         }
 
         private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -40,18 +53,25 @@ namespace LearningBackendAPI.Controllers
         /// </summary>
         [HttpPost("search")]
         public Task<IActionResult> Search([FromBody] SyllabusMaterialSearchRequest? request) => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.SearchAsync(CurrentUserId, IsAdmin, request), "Syllabus materials retrieved successfully")));
+            Ok(_responseHelper.Success(await WithIsNewAsync(await _service.SearchAsync(CurrentUserId, IsAdmin, request)), "Syllabus materials retrieved successfully")));
 
         [HttpGet]
         public Task<IActionResult> GetAll([FromQuery] SyllabusMaterialSearchRequest? request) => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.SearchAsync(CurrentUserId, IsAdmin, request), "Syllabus materials retrieved successfully")));
+            Ok(_responseHelper.Success(await WithIsNewAsync(await _service.SearchAsync(CurrentUserId, IsAdmin, request)), "Syllabus materials retrieved successfully")));
 
         [HttpGet("{id}")]
         public Task<IActionResult> GetById(string id) => HandleAsync(async () =>
         {
             try
             {
-                return Ok(_responseHelper.Success(await _service.GetByIdAsync(id, CurrentUserId, IsAdmin), "Syllabus material retrieved successfully"));
+                var material = await _service.GetByIdAsync(id, CurrentUserId, IsAdmin);
+                if (!IsAdmin)
+                {
+                    // Opening it clears its "(New)" badge for this student
+                    await _contentViewService.TryMarkViewedAsync(CurrentUserId, Constants.ContentTypes.SyllabusMaterial, material.Id);
+                    material.IsNew = false;
+                }
+                return Ok(_responseHelper.Success(material, "Syllabus material retrieved successfully"));
             }
             catch (UnauthorizedAccessException ex)
             {

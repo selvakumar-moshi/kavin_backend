@@ -270,6 +270,22 @@
     "ReturnTypes": []
   },
   {
+    "ContainingType": "LearningBackendAPI.Controllers.ContentViewController",
+    "Method": "MarkRead",
+    "RelativePath": "api/ContentView/mark-read",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LearningBackendAPI.DTOs.ContentViewRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
     "ContainingType": "LearningBackendAPI.Controllers.CourseController",
     "Method": "CreateCourse",
     "RelativePath": "api/Course",
@@ -977,12 +993,7 @@
         "IsRequired": false
       },
       {
-        "Name": "ModuleId",
-        "Type": "System.String",
-        "IsRequired": false
-      },
-      {
-        "Name": "ItemId",
+        "Name": "ModuleName",
         "Type": "System.String",
         "IsRequired": false
       },
@@ -1003,6 +1014,11 @@
       },
       {
         "Name": "AudienceType",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "SyllabusId",
         "Type": "System.String",
         "IsRequired": false
       },
@@ -1093,12 +1109,7 @@
         "IsRequired": false
       },
       {
-        "Name": "ModuleId",
-        "Type": "System.String",
-        "IsRequired": false
-      },
-      {
-        "Name": "ItemId",
+        "Name": "ModuleName",
         "Type": "System.String",
         "IsRequired": false
       },
@@ -1124,6 +1135,11 @@
       },
       {
         "Name": "AudienceType",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "SyllabusId",
         "Type": "System.String",
         "IsRequired": false
       },

@@ -15,9 +15,8 @@ namespace LearningBackendAPI.DTOs
         // Optional attachment: a PDF, or a JPG / PNG / WEBP image, up to 10 MB
         public IFormFile? File { get; set; }
 
-        // Where tapping opens, any type: ModuleId from GET /api/Module, and ItemId = the card inside that module (needs a ModuleId)
-        public string? ModuleId { get; set; }
-        public string? ItemId { get; set; }
+        // Where tapping opens, any type: the module's name as in GET /api/Module (case and extra spaces ignored). The app routes on it.
+        public string? ModuleName { get; set; }
 
         // Agency Notification only (ignored for other types): ids from GET /api/Folder. SubFolderId is needed when the folder has
         // sub folders, and must be the deepest level.
@@ -30,6 +29,10 @@ namespace LearningBackendAPI.DTOs
 
         // Audience: All (default), Course (courseId), Batch (batchId) , Users (userIds) or SyllabusPaid
         public string? AudienceType { get; set; }
+        // Flash / System only: a Syllabus Wise plan id. With courseType Paid (and no userIds) the notification goes only to students who
+        // bought that syllabus; courseId / batchId must then be left out. The app also uses it to show the notification in that syllabus's section.
+        // On update: left out keeps it, "" clears it.
+        public string? SyllabusId { get; set; }
         public string? CourseId { get; set; }
         public string? BatchId { get; set; }
         public List<string>? UserIds { get; set; }
@@ -58,9 +61,8 @@ namespace LearningBackendAPI.DTOs
         public DateTime? EndDate { get; set; }
         // Passing a file replaces the current attachment
         public IFormFile? File { get; set; }
-        // Where tapping opens (see create). ModuleId "" clears the module and the item; ItemId "" clears just the item.
-        public string? ModuleId { get; set; }
-        public string? ItemId { get; set; }
+        // Where tapping opens (see create). Left out keeps the current module; "" clears it.
+        public string? ModuleName { get; set; }
         // Agency Notification only: sending either one re-files it (see create)
         public string? FolderId { get; set; }
         public string? SubFolderId { get; set; }
@@ -72,6 +74,10 @@ namespace LearningBackendAPI.DTOs
         // Flash Notification only: "Paid" or "Free" (see create). Ignored for Job Notifications.
         public string? CourseType { get; set; }
         public string? AudienceType { get; set; }
+        // Flash / System only: a Syllabus Wise plan id. With courseType Paid (and no userIds) the notification goes only to students who
+        // bought that syllabus; courseId / batchId must then be left out. The app also uses it to show the notification in that syllabus's section.
+        // On update: left out keeps it, "" clears it.
+        public string? SyllabusId { get; set; }
         public string? CourseId { get; set; }
         public string? BatchId { get; set; }
         public List<string>? UserIds { get; set; }

@@ -15,11 +15,14 @@ namespace LearningBackendAPI.Controllers
     {
         private readonly IVideoMaterialService _videoMaterialService;
         private readonly ResponseHelper _responseHelper;
+        private readonly IContentViewService _contentViewService;
 
         public VideoMaterialController(
             IVideoMaterialService videoMaterialService,
-            ResponseHelper responseHelper)
+            ResponseHelper responseHelper,
+            IContentViewService contentViewService)
         {
+            _contentViewService = contentViewService;
             _videoMaterialService = videoMaterialService;
             _responseHelper = responseHelper;
         }
@@ -65,6 +68,12 @@ namespace LearningBackendAPI.Controllers
             }
             var videoMaterials = await _videoMaterialService.GetAccessibleVideoMaterialsAsync(
                 userId, role, request?.CourseId, request?.SearchTerm, globalFilter.Count > 0 ? globalFilter : null, request?.PageNumber ?? 1, request?.PageSize ?? 10);
+            if (role != Constants.Roles.Admin)
+            {
+                // The "(New)" badge: not opened by this student yet
+                await _contentViewService.ApplyIsNewAsync(userId, Constants.ContentTypes.VideoMaterial, videoMaterials.Items,
+                    m => m.Id, m => m.CreatedAt, (m, isNew) => m.IsNew = isNew);
+            }
             return Ok(_responseHelper.Success(videoMaterials, "Video materials retrieved successfully"));
         }
 
@@ -79,6 +88,12 @@ namespace LearningBackendAPI.Controllers
                 var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
                 var role = User.FindFirstValue(ClaimTypes.Role) ?? Constants.Roles.User;
                 var videoMaterial = await _videoMaterialService.GetVideoMaterialByIdAsync(id, userId, role);
+                if (role != Constants.Roles.Admin)
+                {
+                    // Opening it clears its "(New)" badge for this student
+                    await _contentViewService.TryMarkViewedAsync(userId, Constants.ContentTypes.VideoMaterial, videoMaterial.Id);
+                    videoMaterial.IsNew = false;
+                }
                 return Ok(_responseHelper.Success(videoMaterial, "Video material retrieved successfully"));
             }
             catch (KeyNotFoundException ex)

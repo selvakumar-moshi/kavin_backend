@@ -181,7 +181,7 @@ namespace LearningBackendAPI.Controllers
                 var isAdmin = User.IsInRole(Constants.Roles.Admin);
                 var notifications = await _notificationService.GetAllNotificationsAsync(
                     request?.NotificationType, request?.SearchTerm, request?.GlobalFilter, request?.PageNumber ?? 1, request?.PageSize ?? 10,
-                    User.FindFirstValue(ClaimTypes.NameIdentifier), isAdmin);
+                    User.FindFirstValue(ClaimTypes.NameIdentifier), isAdmin, request?.SyllabusId);
                 return Ok(_responseHelper.Success(notifications, "Notifications retrieved successfully"));
             }
             catch (InvalidOperationException ex)

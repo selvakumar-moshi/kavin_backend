@@ -447,6 +447,37 @@
         }
       }
     },
+    "/api/ContentView/mark-read": {
+      "post": {
+        "tags": [
+          "ContentView"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentViewRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentViewRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentViewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/Course": {
       "post": {
         "tags": [
@@ -1557,10 +1588,7 @@
                     "type": "string",
                     "format": "binary"
                   },
-                  "ModuleId": {
-                    "type": "string"
-                  },
-                  "ItemId": {
+                  "ModuleName": {
                     "type": "string"
                   },
                   "FolderId": {
@@ -1573,6 +1601,9 @@
                     "type": "string"
                   },
                   "AudienceType": {
+                    "type": "string"
+                  },
+                  "SyllabusId": {
                     "type": "string"
                   },
                   "CourseId": {
@@ -1625,10 +1656,7 @@
                 "File": {
                   "style": "form"
                 },
-                "ModuleId": {
-                  "style": "form"
-                },
-                "ItemId": {
+                "ModuleName": {
                   "style": "form"
                 },
                 "FolderId": {
@@ -1641,6 +1669,9 @@
                   "style": "form"
                 },
                 "AudienceType": {
+                  "style": "form"
+                },
+                "SyllabusId": {
                   "style": "form"
                 },
                 "CourseId": {
@@ -1721,10 +1752,7 @@
                     "type": "string",
                     "format": "binary"
                   },
-                  "ModuleId": {
-                    "type": "string"
-                  },
-                  "ItemId": {
+                  "ModuleName": {
                     "type": "string"
                   },
                   "FolderId": {
@@ -1740,6 +1768,9 @@
                     "type": "string"
                   },
                   "AudienceType": {
+                    "type": "string"
+                  },
+                  "SyllabusId": {
                     "type": "string"
                   },
                   "CourseId": {
@@ -1792,10 +1823,7 @@
                 "File": {
                   "style": "form"
                 },
-                "ModuleId": {
-                  "style": "form"
-                },
-                "ItemId": {
+                "ModuleName": {
                   "style": "form"
                 },
                 "FolderId": {
@@ -1811,6 +1839,9 @@
                   "style": "form"
                 },
                 "AudienceType": {
+                  "style": "form"
+                },
+                "SyllabusId": {
                   "style": "form"
                 },
                 "CourseId": {
@@ -4482,6 +4513,20 @@
         },
         "additionalProperties": false
       },
+      "ContentViewRequest": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string",
+            "nullable": true
+          },
+          "contentId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "CourseEnrollmentRequest": {
         "type": "object",
         "properties": {
@@ -4700,6 +4745,10 @@
             "nullable": true
           },
           "searchTerm": {
+            "type": "string",
+            "nullable": true
+          },
+          "syllabusId": {
             "type": "string",
             "nullable": true
           },

@@ -168,6 +168,22 @@
                 => AllValues.FirstOrDefault(a => string.Equals(a, value?.Trim(), StringComparison.OrdinalIgnoreCase));
         }
 
+        // Content that shows a "(New)" badge to a student until they open it (see ContentView)
+        public static class ContentTypes
+        {
+            public const string StudyMaterial = "studyMaterial";
+            public const string VideoMaterial = "videoMaterial";
+            public const string QuestionPaper = "questionPaper";
+            public const string SyllabusMaterial = "syllabusMaterial";
+            public const string Quiz = "quiz";
+
+            public static readonly string[] All = { StudyMaterial, VideoMaterial, QuestionPaper, SyllabusMaterial, Quiz };
+
+            // Case-insensitive; null when it isn't one of them
+            public static string? Normalize(string? value)
+                => All.FirstOrDefault(t => string.Equals(t, value?.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
         public static class PushStatuses
         {
             public const string None = "None";

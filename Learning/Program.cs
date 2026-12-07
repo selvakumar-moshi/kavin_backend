@@ -116,6 +116,8 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<ISyllabusWiseRepository, SyllabusWiseRepository>();
     services.AddScoped<ISyllabusMaterialRepository, SyllabusMaterialRepository>();
     services.AddScoped<IDeviceTokenRepository, DeviceTokenRepository>();
+services.AddScoped<IContentViewRepository, ContentViewRepository>();
+services.AddScoped<IContentViewService, ContentViewService>();
     services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
     services.AddScoped<IModuleRepository, ModuleRepository>();
 

@@ -20,12 +20,6 @@ namespace LearningBackendAPI.Services
         private readonly IUserRepository _userRepository;
         private readonly IFolderService _folderService;
         private readonly IModuleRepository _moduleRepository;
-        private readonly IQuizRepository _quizRepository;
-        private readonly IStudyMaterialRepository _studyMaterialRepository;
-        private readonly IVideoMaterialRepository _videoMaterialRepository;
-        private readonly IQuestionPaperRepository _questionPaperRepository;
-        private readonly ILiveClassRepository _liveClassRepository;
-        private readonly ISyllabusMaterialRepository _syllabusMaterialRepository;
 
         public NotificationService(
             INotificationRepository notificationRepository,
@@ -36,21 +30,9 @@ namespace LearningBackendAPI.Services
             IBatchRepository batchRepository,
             IUserRepository userRepository,
             IFolderService folderService,
-            IModuleRepository moduleRepository,
-            IQuizRepository quizRepository,
-            IStudyMaterialRepository studyMaterialRepository,
-            IVideoMaterialRepository videoMaterialRepository,
-            IQuestionPaperRepository questionPaperRepository,
-            ILiveClassRepository liveClassRepository,
-            ISyllabusMaterialRepository syllabusMaterialRepository)
+            IModuleRepository moduleRepository)
         {
             _moduleRepository = moduleRepository;
-            _quizRepository = quizRepository;
-            _studyMaterialRepository = studyMaterialRepository;
-            _videoMaterialRepository = videoMaterialRepository;
-            _questionPaperRepository = questionPaperRepository;
-            _liveClassRepository = liveClassRepository;
-            _syllabusMaterialRepository = syllabusMaterialRepository;
             _folderService = folderService;
             _userRepository = userRepository;
             _courseRepository = courseRepository;
@@ -95,8 +77,9 @@ namespace LearningBackendAPI.Services
         // Flash Notifications: turns courseType into the audience. Paid = students who bought the course (or the batch, if one is
         // given) -> Course / Batch audience; Free = everyone -> All. Returns the audience fields for ApplyAudience, so visibility and
         // the push recipients follow the existing audience logic. An explicit audienceType that contradicts courseType is rejected.
+        // A syllabusId makes a Paid notification go to the students who bought that Syllabus Wise plan instead (SyllabusPaid audience).
         private async Task<(string CourseType, string AudienceType, string? CourseId, string? BatchId)> ResolveCourseTypeAsync(
-            string courseType, string? audienceType, string? courseId, string? batchId)
+            string courseType, string? audienceType, string? courseId, string? batchId, string? syllabusId = null)
         {
             var normalized = Constants.MaterialAccess.All.FirstOrDefault(a => string.Equals(a, courseType.Trim(), StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException("courseType must be Paid or Free");
@@ -111,16 +94,34 @@ namespace LearningBackendAPI.Services
                 {
                     throw new InvalidOperationException("A Free notification goes to everyone - leave audienceType out or set it to All");
                 }
+                if (!string.IsNullOrWhiteSpace(syllabusId))
+                {
+                    throw new InvalidOperationException("syllabusId is only for a Paid notification - set courseType to Paid or leave syllabusId out");
+                }
                 return (normalized, Constants.NotificationAudiences.All, null, null);
+            }
+
+            if (!string.IsNullOrWhiteSpace(syllabusId))
+            {
+                // Paid + syllabus: everyone with a verified payment for that plan
+                if (!string.IsNullOrWhiteSpace(courseId) || !string.IsNullOrWhiteSpace(batchId))
+                {
+                    throw new InvalidOperationException("A Paid notification goes either to a syllabus (syllabusId) or to a course / batch (courseId, batchId) - send only one of them");
+                }
+                if (audience != null && audience != Constants.NotificationAudiences.SyllabusPaid)
+                {
+                    throw new InvalidOperationException("A Paid notification with a syllabusId goes to that syllabus's students - leave audienceType out or set it to SyllabusPaid");
+                }
+                return (normalized, Constants.NotificationAudiences.SyllabusPaid, null, null);
             }
 
             if (audience != null && audience != Constants.NotificationAudiences.Course && audience != Constants.NotificationAudiences.Batch)
             {
-                throw new InvalidOperationException("A Paid notification goes to the students of a course or batch - leave audienceType out or set it to Course or Batch");
+                throw new InvalidOperationException("A Paid notification goes to the students of a course or batch (courseId, batchId) or of a syllabus (syllabusId)");
             }
             if (string.IsNullOrWhiteSpace(courseId))
             {
-                throw new InvalidOperationException("courseId is required for a Paid notification");
+                throw new InvalidOperationException("courseId (or syllabusId) is required for a Paid notification");
             }
 
             var course = await _courseRepository.GetByIdAsync(courseId.Trim())
@@ -138,6 +139,21 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException(Constants.Messages.BatchCourseMismatch);
             }
             return (normalized, Constants.NotificationAudiences.Batch, course.Id, batch.Id);
+        }
+
+        // A Syllabus Wise plan id that must exist; empty = none
+        private async Task<string?> ValidateSyllabusAsync(string? syllabusId)
+        {
+            if (string.IsNullOrWhiteSpace(syllabusId))
+            {
+                return null;
+            }
+            var id = syllabusId.Trim();
+            if (!MongoDB.Bson.ObjectId.TryParse(id, out _) || await _syllabusWiseRepository.GetPlanByIdAsync(id) == null)
+            {
+                throw new InvalidOperationException("Syllabus not found");
+            }
+            return id;
         }
 
         // userIds plus the single userId; null when neither was sent (so an update keeps the saved users)
@@ -202,12 +218,9 @@ namespace LearningBackendAPI.Services
                 folder = await _folderService.ValidateAsync(request.FolderId, request.SubFolderId);
             }
 
-            var (moduleId, itemId) = await ResolveModuleAsync(request.ModuleId, request.ItemId);
-
             var notification = new Notification
             {
-                ModuleId = moduleId,
-                ItemId = itemId,
+                ModuleName = CleanModuleName(request.ModuleName),
                 Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 Link = string.IsNullOrWhiteSpace(request.Link) ? null : request.Link.Trim(),
@@ -240,12 +253,14 @@ namespace LearningBackendAPI.Services
                 }
                 else if (!string.IsNullOrWhiteSpace(request.CourseType))
                 {
-                    var resolved = await ResolveCourseTypeAsync(request.CourseType, request.AudienceType, request.CourseId, request.BatchId);
+                    var resolved = await ResolveCourseTypeAsync(request.CourseType, request.AudienceType, request.CourseId, request.BatchId, request.SyllabusId);
                     notification.CourseType = resolved.CourseType;
                     (audienceType, courseId, batchId) = (resolved.AudienceType, resolved.CourseId, resolved.BatchId);
                 }
 
                 ApplyAudience(notification, audienceType, courseId, batchId, users);
+                // Kept with picked users too: the app still shows it in that syllabus's section
+                notification.SyllabusId = await ValidateSyllabusAsync(request.SyllabusId);
             }
 
             if (request.SendPush == true)
@@ -356,12 +371,12 @@ namespace LearningBackendAPI.Services
             EnsureValidPushWindow(notification.PushStartDate, notification.PushEndDate);
             ValidateAttachment(request.File);
 
-            if (request.ModuleId != null || request.ItemId != null)
+            if (request.ModuleName != null)
             {
-                // "" clears; a module change drops the old item unless a new one comes with it
-                var newModule = request.ModuleId ?? notification.ModuleId;
-                var newItem = request.ItemId ?? (request.ModuleId != null && request.ModuleId != notification.ModuleId ? null : notification.ItemId);
-                (notification.ModuleId, notification.ItemId) = await ResolveModuleAsync(newModule, newItem);
+                // "" clears it. The module / item an older notification was linked to by id is replaced by the name.
+                notification.ModuleName = CleanModuleName(request.ModuleName);
+                notification.ModuleId = null;
+                notification.ItemId = null;
             }
 
             if (notification.NotificationType == Constants.NotificationTypes.Agency)
@@ -388,15 +403,34 @@ namespace LearningBackendAPI.Services
             var courseId = request.CourseId;
             var batchId = request.BatchId;
             var users = MergeUsers(request.UserIds, request.UserId);
+
+            // syllabusId: sent = that ("" clears); a new course / batch or a switch to Free drops it; otherwise the saved one stays
+            string? syllabusId;
+            if (request.SyllabusId != null)
+            {
+                syllabusId = string.IsNullOrWhiteSpace(request.SyllabusId) ? null : request.SyllabusId.Trim();
+            }
+            else if (!string.IsNullOrWhiteSpace(request.CourseId) || !string.IsNullOrWhiteSpace(request.BatchId)
+                || string.Equals(request.CourseType?.Trim(), Constants.MaterialAccess.Free, StringComparison.OrdinalIgnoreCase))
+            {
+                syllabusId = null;
+            }
+            else
+            {
+                syllabusId = notification.SyllabusId;
+            }
+
             if (!Constants.NotificationTypes.HasAudience(notification.NotificationType))
             {
                 notification.CourseType = null;
+                syllabusId = null;
                 (audienceType, courseId, batchId, users) = (Constants.NotificationAudiences.All, null, null, null);
             }
             else
             {
                 var changingPaid = notification.CourseType == Constants.MaterialAccess.Paid &&
-                    (!string.IsNullOrWhiteSpace(request.CourseId) || !string.IsNullOrWhiteSpace(request.BatchId) || !string.IsNullOrWhiteSpace(request.AudienceType));
+                    (!string.IsNullOrWhiteSpace(request.CourseId) || !string.IsNullOrWhiteSpace(request.BatchId) || !string.IsNullOrWhiteSpace(request.AudienceType)
+                        || request.SyllabusId != null);
                 if (users is { Count: > 0 })
                 {
                     // userIds always win: it goes to exactly those users, whatever course / batch / audience was also sent
@@ -407,12 +441,13 @@ namespace LearningBackendAPI.Services
                 else if (!string.IsNullOrWhiteSpace(request.CourseType) || changingPaid)
                 {
                     var wanted = string.IsNullOrWhiteSpace(request.CourseType) ? notification.CourseType! : request.CourseType;
-                    // Fall back to what is saved for the fields that weren't sent
+                    // Fall back to what is saved for the fields that weren't sent (not the saved course / batch when it now goes to a syllabus)
                     var resolved = await ResolveCourseTypeAsync(
                         wanted,
                         request.AudienceType,
-                        string.IsNullOrWhiteSpace(request.CourseId) ? notification.CourseId : request.CourseId,
-                        string.IsNullOrWhiteSpace(request.BatchId) ? notification.BatchId : request.BatchId);
+                        string.IsNullOrWhiteSpace(request.CourseId) ? (syllabusId != null ? null : notification.CourseId) : request.CourseId,
+                        string.IsNullOrWhiteSpace(request.BatchId) ? (syllabusId != null ? null : notification.BatchId) : request.BatchId,
+                        syllabusId);
                     notification.CourseType = resolved.CourseType;
                     (audienceType, courseId, batchId) = (resolved.AudienceType, resolved.CourseId, resolved.BatchId);
                 }
@@ -424,6 +459,8 @@ namespace LearningBackendAPI.Services
             }
 
             ApplyAudience(notification, audienceType, courseId, batchId, users);
+            // Only a changed syllabus is looked up, so a plan deleted since doesn't block editing the rest
+            notification.SyllabusId = syllabusId == notification.SyllabusId ? syllabusId : await ValidateSyllabusAsync(syllabusId);
 
             // Push: only one that hasn't gone out can be changed here; a sent one is resent via POST {id}/push
             var pushPending = notification.PushStatus is Constants.PushStatuses.None or Constants.PushStatuses.Cancelled or Constants.PushStatuses.Scheduled;
@@ -478,64 +515,12 @@ namespace LearningBackendAPI.Services
             return notification;
         }
 
-        // Folder / sub folder names and the sub folder path, looked up from the folder tree
-        // The module must exist; an item only makes sense inside a module. Empty = none.
-        private async Task<(string? ModuleId, string? ItemId)> ResolveModuleAsync(string? moduleId, string? itemId)
-        {
-            moduleId = string.IsNullOrWhiteSpace(moduleId) ? null : moduleId.Trim();
-            itemId = string.IsNullOrWhiteSpace(itemId) ? null : itemId.Trim();
-            if (moduleId == null)
-            {
-                if (itemId != null)
-                {
-                    throw new InvalidOperationException("ItemId needs a ModuleId");
-                }
-                return (null, null);
-            }
-            var module = MongoDB.Bson.ObjectId.TryParse(moduleId, out _) ? await _moduleRepository.GetByIdAsync(moduleId) : null;
-            if (module == null)
-            {
-                throw new InvalidOperationException("Module not found");
-            }
-            if (itemId != null)
-            {
-                await ValidateItemAsync(module, itemId);
-            }
-            return (moduleId, itemId);
-        }
+        // Free text for the app (not checked against the modules); empty = none
+        private static string? CleanModuleName(string? moduleName)
+            => string.IsNullOrWhiteSpace(moduleName) ? null : moduleName.Trim();
 
-        // The item must be a real record of the module's itemType (a School Book module with itemType "quiz" needs a quiz id), so
-        // a wrong id is caught when the notification is saved rather than when a student taps it.
-        private async Task ValidateItemAsync(AppModule module, string itemId)
-        {
-            if (string.IsNullOrWhiteSpace(module.ItemType))
-            {
-                throw new InvalidOperationException(
-                    $"The module \"{module.ModuleName}\" has no item type, so it can't open an item - leave ItemId empty or set the module's item type");
-            }
-
-            var itemType = module.ItemType;
-            var exists = MongoDB.Bson.ObjectId.TryParse(itemId, out _) && itemType.ToLowerInvariant() switch
-            {
-                "course" => await _courseRepository.GetByIdAsync(itemId) != null,
-                "batch" => await _batchRepository.GetByIdAsync(itemId) != null,
-                "quiz" => await _quizRepository.GetByIdAsync(itemId) != null,
-                "studymaterial" => await _studyMaterialRepository.GetByIdAsync(itemId) != null,
-                "videomaterial" => await _videoMaterialRepository.GetByIdAsync(itemId) != null,
-                "questionpaper" => await _questionPaperRepository.GetByIdAsync(itemId) != null,
-                "liveclass" => await _liveClassRepository.GetByIdAsync(itemId) != null,
-                "syllabusmaterial" => await _syllabusMaterialRepository.GetByIdAsync(itemId) != null,
-                // An item type added to modules later and not known here: don't block saving
-                _ => true
-            };
-            if (!exists)
-            {
-                throw new InvalidOperationException(
-                    $"ItemId \"{itemId}\" is not a {itemType} - the module \"{module.ModuleName}\" opens a {itemType}, so ItemId must be that {itemType}'s id");
-            }
-        }
-
-        // Module name and route, so the admin panel and the app don't need a second call
+        // Older notifications linked to a module by id: its name, route and item type, so the admin panel and the app don't need a
+        // second call. A name the admin typed is kept as it is.
         private async Task AddModuleDetailsAsync(IEnumerable<Notification> notifications)
         {
             var linked = notifications.Where(n => n.ModuleId != null).ToList();
@@ -548,7 +533,7 @@ namespace LearningBackendAPI.Services
             {
                 if (modules.TryGetValue(n.ModuleId!, out var module))
                 {
-                    n.ModuleName = module.ModuleName;
+                    n.ModuleName ??= module.ModuleName;
                     n.ModuleRoute = module.Route;
                     n.ItemType = module.ItemType;
                 }
@@ -750,7 +735,7 @@ namespace LearningBackendAPI.Services
                 .Where(e => e.Status == Constants.EnrollmentStatuses.Verified).ToList();
             var courseIds = verified.Select(e => e.CourseId).ToHashSet();
             var batchIds = verified.Where(e => e.BatchId != null).Select(e => e.BatchId!).ToHashSet();
-            var hasSyllabusPayment = (await _syllabusWiseRepository.GetVerifiedPaymentsAsync(userId)).Count > 0;
+            var paidPlanIds = (await _syllabusWiseRepository.GetVerifiedPaymentsAsync(userId)).Select(p => p.PlanId).ToHashSet();
 
             // Ones the student deleted from their own list
             notifications = notifications.Where(n => n.HiddenBy == null || !n.HiddenBy.Contains(userId)).ToList();
@@ -760,7 +745,8 @@ namespace LearningBackendAPI.Services
                 Constants.NotificationAudiences.Course => n.CourseId != null && courseIds.Contains(n.CourseId),
                 Constants.NotificationAudiences.Batch => n.BatchId != null && batchIds.Contains(n.BatchId),
                 Constants.NotificationAudiences.Users => n.UserIds != null && n.UserIds.Contains(userId),
-                Constants.NotificationAudiences.SyllabusPaid => hasSyllabusPayment,
+                // One syllabus: its buyers; no syllabus: anyone who bought any syllabus
+                Constants.NotificationAudiences.SyllabusPaid => n.SyllabusId != null ? paidPlanIds.Contains(n.SyllabusId) : paidPlanIds.Count > 0,
                 _ => true
             }).ToList();
         }
@@ -779,9 +765,13 @@ namespace LearningBackendAPI.Services
             n.PushError = null;
         }
 
-        public async Task<PagedResult<Notification>> GetAllNotificationsAsync(string? notificationType, string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize, string? viewerUserId = null, bool isAdmin = true)
+        public async Task<PagedResult<Notification>> GetAllNotificationsAsync(string? notificationType, string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize, string? viewerUserId = null, bool isAdmin = true, string? syllabusId = null)
         {
             var notifications = await _notificationRepository.GetAllAsync();
+            if (!string.IsNullOrWhiteSpace(syllabusId))
+            {
+                notifications = notifications.Where(n => n.SyllabusId == syllabusId.Trim()).ToList();
+            }
 
             if (!isAdmin)
             {

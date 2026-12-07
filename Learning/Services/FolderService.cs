@@ -32,17 +32,18 @@ namespace LearningBackendAPI.Services
         }
 
         // Syllabus materials and plans point at a folder or sub folder by id, so one they use can't be deleted
+        // what: "folder" or "subfolder", as it reads in the message
         private async Task EnsureNotUsedBySyllabusAsync(string id, string what)
         {
-            var materials = (await _materialRepository.GetAllAsync()).Count(m => m.FolderId == id || m.SubFolderId == id);
-            if (materials > 0)
+            if ((await _materialRepository.GetAllAsync()).Any(m => m.FolderId == id || m.SubFolderId == id))
             {
-                throw new InvalidOperationException($"{what} is used by {materials} syllabus material(s) and can't be deleted");
+                throw new InvalidOperationException(
+                    $"This {what} is mapped to one or more syllabus materials. Please remove the syllabus material mapping before deleting the {what}.");
             }
-            var plans = (await _syllabusWiseRepository.GetPlansAsync()).Count(p => p.FolderId == id);
-            if (plans > 0)
+            if ((await _syllabusWiseRepository.GetPlansAsync()).Any(p => p.FolderId == id))
             {
-                throw new InvalidOperationException($"{what} is used by {plans} syllabus wise plan(s) and can't be deleted");
+                throw new InvalidOperationException(
+                    $"This {what} is mapped to one or more syllabus wise plans. Please remove the syllabus wise plan mapping before deleting the {what}.");
             }
         }
 
@@ -199,10 +200,11 @@ namespace LearningBackendAPI.Services
             var folder = await FindAsync<QuizFolder>(id, "Folder");
             if ((await _repository.GetAllAsync<QuizSubFolder>()).Any(s => s.FolderId == id))
             {
-                throw new InvalidOperationException($"Folder '{folder.Name}' still has sub folders - delete them first");
+                throw new InvalidOperationException("This folder contains subfolders. Please delete or move the subfolders before deleting the folder.");
             }
-            await EnsureNotUsedByQuizzesAsync(q => q.FolderId == id, $"Folder '{folder.Name}'", "can't be deleted");
-            await EnsureNotUsedBySyllabusAsync(id, $"Folder '{folder.Name}'");
+            await EnsureNotUsedByQuizzesAsync(q => q.FolderId == id,
+                "This folder is mapped to one or more quizzes. Please remove the quiz mapping before deleting the folder.");
+            await EnsureNotUsedBySyllabusAsync(id, "folder");
             await _repository.DeleteAsync<QuizFolder>(id);
             await DeleteImageAsync(folder.ImageKey);
         }
@@ -300,10 +302,11 @@ namespace LearningBackendAPI.Services
             var subFolder = await FindAsync<QuizSubFolder>(id, "Sub folder");
             if ((await _repository.GetAllAsync<QuizSubFolder>()).Any(s => s.FolderId == id))
             {
-                throw new InvalidOperationException($"Sub folder '{subFolder.Name}' still has sub folders - delete them first");
+                throw new InvalidOperationException("This subfolder contains subfolders. Please delete or move the subfolders before deleting the subfolder.");
             }
-            await EnsureNotUsedByQuizzesAsync(q => q.SubFolderId == id, $"Sub folder '{subFolder.Name}'", "can't be deleted");
-            await EnsureNotUsedBySyllabusAsync(id, $"Sub folder '{subFolder.Name}'");
+            await EnsureNotUsedByQuizzesAsync(q => q.SubFolderId == id,
+                "This subfolder is mapped to one or more quizzes. Please remove the quiz mapping before deleting the subfolder.");
+            await EnsureNotUsedBySyllabusAsync(id, "subfolder");
             await _repository.DeleteAsync<QuizSubFolder>(id);
             await DeleteImageAsync(subFolder.ImageKey);
         }
@@ -485,12 +488,11 @@ namespace LearningBackendAPI.Services
                 ?? throw new KeyNotFoundException($"{label} not found");
         }
 
-        private async Task EnsureNotUsedByQuizzesAsync(Func<Quiz, bool> isUsing, string what, string restriction)
+        private async Task EnsureNotUsedByQuizzesAsync(Func<Quiz, bool> isUsing, string message)
         {
-            var count = (await _quizRepository.GetAllAsync()).Count(isUsing);
-            if (count > 0)
+            if ((await _quizRepository.GetAllAsync()).Any(isUsing))
             {
-                throw new InvalidOperationException($"{what} is used by {count} quiz(zes) and {restriction}");
+                throw new InvalidOperationException(message);
             }
         }
 

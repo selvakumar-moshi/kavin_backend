@@ -16,10 +16,14 @@ namespace LearningBackendAPI.Controllers
         private readonly IQuizService _quizService;
         private readonly ResponseHelper _responseHelper;
 
+        private readonly IContentViewService _contentViewService;
+
         public QuizController(
             IQuizService quizService,
-            ResponseHelper responseHelper)
+            ResponseHelper responseHelper,
+            IContentViewService contentViewService)
         {
+            _contentViewService = contentViewService;
             _quizService = quizService;
             _responseHelper = responseHelper;
         }
@@ -259,6 +263,9 @@ namespace LearningBackendAPI.Controllers
 
                 var studentQuizzes = await _quizService.GetAccessibleQuizzesForStudentAsync(
                     CurrentUserId, request?.CourseId, request?.SearchTerm, request?.GlobalFilter, request?.PageNumber ?? 1, request?.PageSize ?? 10, ToClassificationFilter(request));
+                // The "(New)" badge, counted from when the quiz was published (a draft is never shown to students)
+                await _contentViewService.ApplyIsNewAsync(CurrentUserId, Constants.ContentTypes.Quiz, studentQuizzes.Items,
+                    q => q.Id, q => q.PublishedAt ?? DateTime.MinValue, (q, isNew) => q.IsNew = isNew);
                 return Ok(_responseHelper.Success(studentQuizzes, "Quizzes retrieved successfully"));
             }
             catch (InvalidOperationException ex)
@@ -286,6 +293,9 @@ namespace LearningBackendAPI.Controllers
                 }
 
                 var studentQuiz = await _quizService.GetQuizByIdForStudentAsync(id, CurrentUserId);
+                // Opening it clears its "(New)" badge for this student
+                await _contentViewService.TryMarkViewedAsync(CurrentUserId, Constants.ContentTypes.Quiz, studentQuiz.Id);
+                studentQuiz.IsNew = false;
                 return Ok(_responseHelper.Success(studentQuiz, "Quiz retrieved successfully"));
             }
             catch (KeyNotFoundException ex)

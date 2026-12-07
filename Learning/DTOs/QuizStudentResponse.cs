@@ -20,6 +20,8 @@ namespace LearningBackendAPI.DTOs
         public string? SubFolderImageUrl { get; set; }
         public List<FolderNodeInfo>? SubFolderPathNodes { get; set; }
         public DateTime? PublishedAt { get; set; }
+        // True until this student opens the quiz (the "(New)" badge); counted from PublishedAt
+        public bool IsNew { get; set; }
         public DateTime? ExpiresAt { get; set; }
         // When the quiz opens (null = open since it was published)
         public DateTime? StartsAt { get; set; }

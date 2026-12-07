@@ -15,11 +15,14 @@ namespace LearningBackendAPI.Controllers
     {
         private readonly IQuestionPaperService _questionPaperService;
         private readonly ResponseHelper _responseHelper;
+        private readonly IContentViewService _contentViewService;
 
         public QuestionPaperController(
             IQuestionPaperService questionPaperService,
-            ResponseHelper responseHelper)
+            ResponseHelper responseHelper,
+            IContentViewService contentViewService)
         {
+            _contentViewService = contentViewService;
             _questionPaperService = questionPaperService;
             _responseHelper = responseHelper;
         }
@@ -66,6 +69,12 @@ namespace LearningBackendAPI.Controllers
             }
             var questionPapers = await _questionPaperService.GetAccessibleQuestionPapersAsync(
                 userId, role, request?.CourseId, request?.SearchTerm, globalFilter.Count > 0 ? globalFilter : null, request?.PageNumber ?? 1, request?.PageSize ?? 10);
+            if (role != Constants.Roles.Admin)
+            {
+                // The "(New)" badge: not opened by this student yet
+                await _contentViewService.ApplyIsNewAsync(userId, Constants.ContentTypes.QuestionPaper, questionPapers.Items,
+                    m => m.Id, m => m.CreatedAt, (m, isNew) => m.IsNew = isNew);
+            }
             return Ok(_responseHelper.Success(questionPapers, "Question papers retrieved successfully"));
         }
 
@@ -80,6 +89,12 @@ namespace LearningBackendAPI.Controllers
                 var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
                 var role = User.FindFirstValue(ClaimTypes.Role) ?? Constants.Roles.User;
                 var questionPaper = await _questionPaperService.GetQuestionPaperByIdAsync(id, userId, role);
+                if (role != Constants.Roles.Admin)
+                {
+                    // Opening it clears its "(New)" badge for this student
+                    await _contentViewService.TryMarkViewedAsync(userId, Constants.ContentTypes.QuestionPaper, questionPaper.Id);
+                    questionPaper.IsNew = false;
+                }
                 return Ok(_responseHelper.Success(questionPaper, "Question paper retrieved successfully"));
             }
             catch (KeyNotFoundException ex)

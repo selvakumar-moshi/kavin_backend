@@ -99,13 +99,19 @@ namespace LearningBackendAPI.Services
             {
                 data["link"] = notification.Link;
             }
-            // Where tapping opens. A module that was deleted since is left out, so the app just opens the notification.
+            // Where tapping opens: the module name the admin typed (the app routes on it)
+            if (!string.IsNullOrWhiteSpace(notification.ModuleName))
+            {
+                data["moduleName"] = notification.ModuleName;
+            }
+            // Older notifications linked by module id. A module that was deleted since is left out, so the app just opens the notification.
             if (!string.IsNullOrWhiteSpace(notification.ModuleId))
             {
                 var module = await _moduleRepository.GetByIdAsync(notification.ModuleId);
                 if (module != null)
                 {
                     data["moduleId"] = module.Id;
+                    data.TryAdd("moduleName", module.ModuleName);
                     data["moduleRoute"] = module.Route;
                     if (!string.IsNullOrWhiteSpace(notification.ItemId))
                     {
@@ -219,8 +225,10 @@ namespace LearningBackendAPI.Services
                         .Select(e => e.UserId).Distinct().ToList();
 
                 case Constants.NotificationAudiences.SyllabusPaid:
+                    // One syllabus: its buyers; no syllabus: anyone who bought any syllabus
                     return (await _syllabusWiseRepository.GetPaymentsAsync())
-                        .Where(p => p.PaymentStatus == Constants.PaymentStatuses.Verified)
+                        .Where(p => p.PaymentStatus == Constants.PaymentStatuses.Verified
+                            && (notification.SyllabusId == null || p.PlanId == notification.SyllabusId))
                         .Select(p => p.UserId).Distinct().ToList();
 
                 default:

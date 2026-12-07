@@ -37,6 +37,11 @@ namespace LearningBackendAPI.Models
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 
+        // Students only, filled on read (not stored): true until this student opens it (the "(New)" badge). Left out for admins.
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? IsNew { get; set; }
+
         [BsonElement("updatedAt")]
         public DateTime? UpdatedAt { get; set; }
 
