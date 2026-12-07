@@ -68,9 +68,11 @@ namespace LearningBackendAPI.Services
 
             // Keep only what the chosen audience uses
             notification.AudienceType = type;
-            // A Batch audience keeps the course too (Paid Flash notifications show which course the batch is in); only the batch decides who sees it
-            notification.CourseId = type is Constants.NotificationAudiences.Course or Constants.NotificationAudiences.Batch ? course : null;
-            notification.BatchId = type == Constants.NotificationAudiences.Batch ? batch : null;
+            // A Batch audience keeps the course too (Paid Flash notifications show which course the batch is in); only the batch decides who sees it.
+            // A Free notification goes to everyone (All) but keeps the course / batch it was picked for, so the app can show it in that course's section.
+            var freeWithCourse = type == Constants.NotificationAudiences.All && notification.CourseType == Constants.MaterialAccess.Free;
+            notification.CourseId = type is Constants.NotificationAudiences.Course or Constants.NotificationAudiences.Batch || freeWithCourse ? course : null;
+            notification.BatchId = type == Constants.NotificationAudiences.Batch || freeWithCourse ? batch : null;
             notification.UserIds = type == Constants.NotificationAudiences.Users ? users : null;
         }
 
@@ -98,7 +100,17 @@ namespace LearningBackendAPI.Services
                 {
                     throw new InvalidOperationException("syllabusId is only for a Paid notification - set courseType to Paid or leave syllabusId out");
                 }
-                return (normalized, Constants.NotificationAudiences.All, null, null);
+                // Optional course / batch: everyone still sees it; they only say which course's section it belongs to
+                if (string.IsNullOrWhiteSpace(courseId))
+                {
+                    if (!string.IsNullOrWhiteSpace(batchId))
+                    {
+                        throw new InvalidOperationException("courseId is required when a batchId is given");
+                    }
+                    return (normalized, Constants.NotificationAudiences.All, null, null);
+                }
+                var (freeCourse, freeBatch) = await ValidateCourseAndBatchAsync(courseId, batchId);
+                return (normalized, Constants.NotificationAudiences.All, freeCourse, freeBatch);
             }
 
             if (!string.IsNullOrWhiteSpace(syllabusId))
@@ -124,12 +136,19 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException("courseId (or syllabusId) is required for a Paid notification");
             }
 
+            var (paidCourse, paidBatch) = await ValidateCourseAndBatchAsync(courseId, batchId);
+            return (normalized, paidBatch == null ? Constants.NotificationAudiences.Course : Constants.NotificationAudiences.Batch, paidCourse, paidBatch);
+        }
+
+        // The course must exist; the batch (optional) must exist and belong to it
+        private async Task<(string CourseId, string? BatchId)> ValidateCourseAndBatchAsync(string courseId, string? batchId)
+        {
             var course = await _courseRepository.GetByIdAsync(courseId.Trim())
                 ?? throw new InvalidOperationException(Constants.Messages.CourseNotFound);
 
             if (string.IsNullOrWhiteSpace(batchId))
             {
-                return (normalized, Constants.NotificationAudiences.Course, course.Id, null);
+                return (course.Id, null);
             }
 
             var batch = await _batchRepository.GetByIdAsync(batchId.Trim())
@@ -138,7 +157,7 @@ namespace LearningBackendAPI.Services
             {
                 throw new InvalidOperationException(Constants.Messages.BatchCourseMismatch);
             }
-            return (normalized, Constants.NotificationAudiences.Batch, course.Id, batch.Id);
+            return (course.Id, batch.Id);
         }
 
         // A Syllabus Wise plan id that must exist; empty = none
@@ -428,7 +447,8 @@ namespace LearningBackendAPI.Services
             }
             else
             {
-                var changingPaid = notification.CourseType == Constants.MaterialAccess.Paid &&
+                // A Paid or Free notification whose course / batch / syllabus / audience is being changed is checked again
+                var changingPaid = notification.CourseType != null &&
                     (!string.IsNullOrWhiteSpace(request.CourseId) || !string.IsNullOrWhiteSpace(request.BatchId) || !string.IsNullOrWhiteSpace(request.AudienceType)
                         || request.SyllabusId != null);
                 if (users is { Count: > 0 })
@@ -765,12 +785,22 @@ namespace LearningBackendAPI.Services
             n.PushError = null;
         }
 
-        public async Task<PagedResult<Notification>> GetAllNotificationsAsync(string? notificationType, string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize, string? viewerUserId = null, bool isAdmin = true, string? syllabusId = null)
+        public async Task<PagedResult<Notification>> GetAllNotificationsAsync(string? notificationType, string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize, string? viewerUserId = null, bool isAdmin = true, string? syllabusId = null, string? courseId = null, string? batchId = null)
         {
             var notifications = await _notificationRepository.GetAllAsync();
+
+            // Section filters: each one sent must match
             if (!string.IsNullOrWhiteSpace(syllabusId))
             {
                 notifications = notifications.Where(n => n.SyllabusId == syllabusId.Trim()).ToList();
+            }
+            if (!string.IsNullOrWhiteSpace(courseId))
+            {
+                notifications = notifications.Where(n => n.CourseId == courseId.Trim()).ToList();
+            }
+            if (!string.IsNullOrWhiteSpace(batchId))
+            {
+                notifications = notifications.Where(n => n.BatchId == batchId.Trim()).ToList();
             }
 
             if (!isAdmin)

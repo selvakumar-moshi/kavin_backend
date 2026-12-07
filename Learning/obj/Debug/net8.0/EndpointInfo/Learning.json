@@ -4752,6 +4752,14 @@
             "type": "string",
             "nullable": true
           },
+          "courseId": {
+            "type": "string",
+            "nullable": true
+          },
+          "batchId": {
+            "type": "string",
+            "nullable": true
+          },
           "globalFilter": {
             "type": "object",
             "additionalProperties": {
