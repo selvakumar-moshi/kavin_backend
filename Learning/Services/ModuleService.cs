@@ -30,7 +30,6 @@ namespace LearningBackendAPI.Services
         {
             var name = Required(request.ModuleName, "Module name", 100);
             var route = Required(request.Route, "Route", 200);
-            ValidateDescription(request.Description);
             ValidatePosition(request.Position);
             ValidateImage(request.ModuleImage);
 
@@ -78,7 +77,6 @@ namespace LearningBackendAPI.Services
             }
             if (request.Description != null)
             {
-                ValidateDescription(request.Description);
                 module.Description = Clean(request.Description);
             }
             if (request.ItemType != null)
@@ -142,14 +140,6 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException($"{label} must be {max} characters or fewer");
             }
             return value;
-        }
-
-        private static void ValidateDescription(string? description)
-        {
-            if (description != null && description.Length > 1000)
-            {
-                throw new InvalidOperationException("Description must be 1000 characters or fewer");
-            }
         }
 
         private static void ValidatePosition(int? position)

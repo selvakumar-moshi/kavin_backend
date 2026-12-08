@@ -9,7 +9,6 @@ namespace LearningBackendAPI.Services
     public class AppSettingsService : IAppSettingsService
     {
         private const int MaxLinkLength = 500;
-        private const int MaxMessageLength = 1000;
 
         private readonly IAppSettingsRepository _repository;
 
@@ -102,13 +101,8 @@ namespace LearningBackendAPI.Services
             return v;
         }
 
-        private static string Message(string? value, string field)
-        {
-            var v = (value ?? "").Trim();
-            if (v.Length > MaxMessageLength)
-                throw new InvalidOperationException($"{field} must not exceed {MaxMessageLength} characters");
-            return v;
-        }
+        // No length limit: info messages can be as long as needed
+        private static string Message(string? value, string field) => (value ?? "").Trim();
 
         private static AppSettingsDto ToDto(AppSettings s) => new()
         {
