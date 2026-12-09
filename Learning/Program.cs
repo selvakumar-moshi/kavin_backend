@@ -118,6 +118,8 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<IDeviceTokenRepository, DeviceTokenRepository>();
 services.AddScoped<IContentViewRepository, ContentViewRepository>();
 services.AddScoped<IContentViewService, ContentViewService>();
+services.AddScoped<IAppRatingRepository, AppRatingRepository>();
+services.AddScoped<IAppRatingService, AppRatingService>();
     services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
     services.AddScoped<IModuleRepository, ModuleRepository>();
 

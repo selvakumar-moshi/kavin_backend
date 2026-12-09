@@ -1,4 +1,4 @@
-﻿using LearningBackendAPI.DTOs;
+using LearningBackendAPI.DTOs;
 using LearningBackendAPI.Helpers;
 using LearningBackendAPI.Services;
 using LearningBackendAPI.Utils;
@@ -28,7 +28,8 @@ namespace LearningBackendAPI.Controllers
         /// </summary>
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
-        public async Task<IActionResult> CreateCourse([FromBody] CourseRequest request)
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> CreateCourse([FromForm] CourseRequest request)
         {
             try
             {
@@ -83,7 +84,8 @@ namespace LearningBackendAPI.Controllers
         /// </summary>
         [HttpPut("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]
-        public async Task<IActionResult> UpdateCourse(string id, [FromBody] CourseRequest request)
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> UpdateCourse(string id, [FromForm] CourseRequest request)
         {
             try
             {

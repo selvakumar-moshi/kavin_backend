@@ -12,6 +12,19 @@ namespace LearningBackendAPI.DTOs
         public string? SupportEmail { get; set; }
         public string? WhatsappNumber { get; set; }
         public InfoMessagesDto? InfoMessages { get; set; }
+
+        // Admin-entered count. On PUT, leaving it out (or null) keeps the saved value
+        public long? TotalPassed { get; set; }
+
+        // Response only - ignored when sent. bannerUrl is set with POST /api/AppSettings/banner; the counts are calculated on every GET
+        public string? BannerUrl { get; set; }
+        // Registered students (role User)
+        public long? TotalStudents { get; set; }
+        // Questions in published School Book, Current Affairs and Previous Year quizzes
+        public long? TotalQuestions { get; set; }
+        // Average of every student's rating (1-5, one decimal; 0 when nobody has rated yet) and how many students rated
+        public double? AverageRating { get; set; }
+        public long? TotalRatings { get; set; }
     }
 
     public class InfoMessagesDto

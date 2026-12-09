@@ -6,6 +6,49 @@
     "version": "v1"
   },
   "paths": {
+    "/api/AppRating": {
+      "post": {
+        "tags": [
+          "AppRating"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppRatingRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppRatingRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppRatingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/AppRating/me": {
+      "get": {
+        "tags": [
+          "AppRating"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/AppSettings": {
       "get": {
         "tags": [
@@ -69,6 +112,48 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/AppSettings/banner": {
+      "post": {
+        "tags": [
+          "AppSettings"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "Image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              },
+              "encoding": {
+                "Image": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "AppSettings"
+        ],
         "responses": {
           "200": {
             "description": "Success"
@@ -485,19 +570,51 @@
         ],
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/CourseRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CourseRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/CourseRequest"
+                "type": "object",
+                "properties": {
+                  "CourseName": {
+                    "type": "string"
+                  },
+                  "CourseDescription": {
+                    "type": "string"
+                  },
+                  "CourseAmount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "Image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveImage": {
+                    "type": "boolean"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "encoding": {
+                "CourseName": {
+                  "style": "form"
+                },
+                "CourseDescription": {
+                  "style": "form"
+                },
+                "CourseAmount": {
+                  "style": "form"
+                },
+                "Image": {
+                  "style": "form"
+                },
+                "RemoveImage": {
+                  "style": "form"
+                },
+                "SendPush": {
+                  "style": "form"
+                }
               }
             }
           }
@@ -568,19 +685,51 @@
         ],
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/CourseRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CourseRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/CourseRequest"
+                "type": "object",
+                "properties": {
+                  "CourseName": {
+                    "type": "string"
+                  },
+                  "CourseDescription": {
+                    "type": "string"
+                  },
+                  "CourseAmount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "Image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveImage": {
+                    "type": "boolean"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "encoding": {
+                "CourseName": {
+                  "style": "form"
+                },
+                "CourseDescription": {
+                  "style": "form"
+                },
+                "CourseAmount": {
+                  "style": "form"
+                },
+                "Image": {
+                  "style": "form"
+                },
+                "RemoveImage": {
+                  "style": "form"
+                },
+                "SendPush": {
+                  "style": "form"
+                }
               }
             }
           }
@@ -4412,6 +4561,21 @@
   },
   "components": {
     "schemas": {
+      "AppRatingRequest": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "AppSettingsDto": {
         "type": "object",
         "properties": {
@@ -4449,6 +4613,35 @@
           },
           "infoMessages": {
             "$ref": "#/components/schemas/InfoMessagesDto"
+          },
+          "totalPassed": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "bannerUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalStudents": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "totalQuestions": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "averageRating": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "totalRatings": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -4552,29 +4745,6 @@
           },
           "reason": {
             "type": "string",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "CourseRequest": {
-        "type": "object",
-        "properties": {
-          "courseName": {
-            "type": "string",
-            "nullable": true
-          },
-          "courseDescription": {
-            "type": "string",
-            "nullable": true
-          },
-          "courseAmount": {
-            "type": "number",
-            "format": "double",
-            "nullable": true
-          },
-          "sendPush": {
-            "type": "boolean",
             "nullable": true
           }
         },

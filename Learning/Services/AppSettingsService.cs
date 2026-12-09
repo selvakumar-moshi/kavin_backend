@@ -3,24 +3,94 @@ using System.Text.RegularExpressions;
 using LearningBackendAPI.DTOs;
 using LearningBackendAPI.Models;
 using LearningBackendAPI.Repositories;
+using LearningBackendAPI.Utils;
 
 namespace LearningBackendAPI.Services
 {
     public class AppSettingsService : IAppSettingsService
     {
         private const int MaxLinkLength = 500;
+        private const string BannerFolder = "coaching/AppBanner";
+        private const long MaxImageSizeInBytes = 5 * 1024 * 1024; // 5 MB
+
+        // Total Questions counts these modules only
+        private static readonly string[] QuestionCountQuizTypes =
+        {
+            Constants.QuizTypes.School, Constants.QuizTypes.CurrentAffairs, Constants.QuizTypes.PreviousYear
+        };
 
         private readonly IAppSettingsRepository _repository;
+        private readonly IUserRepository _userRepository;
+        private readonly IQuizRepository _quizRepository;
+        private readonly IAppRatingRepository _ratingRepository;
+        private readonly IFileStorageService _fileStorage;
 
-        public AppSettingsService(IAppSettingsRepository repository)
+        public AppSettingsService(IAppSettingsRepository repository, IUserRepository userRepository, IQuizRepository quizRepository,
+            IAppRatingRepository ratingRepository, IFileStorageService fileStorage)
         {
             _repository = repository;
+            _userRepository = userRepository;
+            _quizRepository = quizRepository;
+            _ratingRepository = ratingRepository;
+            _fileStorage = fileStorage;
         }
 
-        // Before the admin has saved anything, every value comes back as an empty string
+        // Before the admin has saved anything, every value comes back as an empty string. The counts are always live.
         public async Task<AppSettingsDto> GetAsync()
         {
-            return ToDto(await _repository.GetAsync() ?? new AppSettings());
+            return await WithStatsAsync(ToDto(await _repository.GetAsync() ?? new AppSettings()));
+        }
+
+        // Replaces the banner (the old image is removed from storage). The settings must exist first.
+        public async Task<AppSettingsDto> UploadBannerAsync(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+                throw new InvalidOperationException("Banner image is required");
+            if (file.Length > MaxImageSizeInBytes)
+                throw new InvalidOperationException("Banner image size must not exceed 5 MB");
+
+            var settings = await _repository.GetAsync()
+                ?? throw new KeyNotFoundException("App settings have not been created yet. Use POST to create them.");
+
+            // Its own folder per upload, so the new URL never serves a cached copy of the old banner
+            var (url, key) = await _fileStorage.UploadImageAsync(file, $"{BannerFolder}/{Guid.NewGuid():N}", Path.GetFileName(file.FileName));
+            var oldKey = settings.BannerKey;
+            settings.BannerUrl = url;
+            settings.BannerKey = key;
+            settings.UpdatedAt = DateTime.UtcNow;
+            await _repository.SaveAsync(settings);
+            await DeleteFileAsync(oldKey);
+            return await WithStatsAsync(ToDto(settings));
+        }
+
+        public async Task<AppSettingsDto> RemoveBannerAsync()
+        {
+            var settings = await _repository.GetAsync()
+                ?? throw new KeyNotFoundException("App settings have not been created yet. Use POST to create them.");
+            var oldKey = settings.BannerKey;
+            settings.BannerUrl = null;
+            settings.BannerKey = null;
+            settings.UpdatedAt = DateTime.UtcNow;
+            await _repository.SaveAsync(settings);
+            await DeleteFileAsync(oldKey);
+            return await WithStatsAsync(ToDto(settings));
+        }
+
+        // A file that can't be deleted from S3 must not fail the change - it is only an orphan
+        private async Task DeleteFileAsync(string? key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) return;
+            try { await _fileStorage.DeleteAsync(key); } catch { }
+        }
+
+        private async Task<AppSettingsDto> WithStatsAsync(AppSettingsDto dto)
+        {
+            dto.TotalStudents = await _userRepository.CountByRoleAsync(Constants.Roles.User);
+            dto.TotalQuestions = await _quizRepository.CountPublishedQuestionsAsync(QuestionCountQuizTypes);
+            var (average, count) = await _ratingRepository.GetSummaryAsync();
+            dto.AverageRating = Math.Round(average, 1);
+            dto.TotalRatings = count;
+            return dto;
         }
 
         // First-time save. Settings are a single record, so a second create is rejected - use update instead.
@@ -29,20 +99,24 @@ namespace LearningBackendAPI.Services
             if (await _repository.GetAsync() != null)
                 throw new InvalidOperationException("App settings already exist. Use PUT to update them.");
 
-            return await SaveAsync(request);
+            return await SaveAsync(request, null);
         }
 
         // Replaces all settings with what the admin panel sends; a missing/null field is cleared
         public async Task<AppSettingsDto> UpdateAsync(AppSettingsDto request)
         {
-            if (await _repository.GetAsync() == null)
-                throw new KeyNotFoundException("App settings have not been created yet. Use POST to create them.");
+            var existing = await _repository.GetAsync()
+                ?? throw new KeyNotFoundException("App settings have not been created yet. Use POST to create them.");
 
-            return await SaveAsync(request);
+            return await SaveAsync(request, existing);
         }
 
-        private async Task<AppSettingsDto> SaveAsync(AppSettingsDto request)
+        // The banner is not part of this body (it has its own endpoint), so it is carried over; so is totalPassed when left out
+        private async Task<AppSettingsDto> SaveAsync(AppSettingsDto request, AppSettings? existing)
         {
+            if (request.TotalPassed < 0)
+                throw new InvalidOperationException("totalPassed must be 0 or more");
+
             var info = request.InfoMessages;
             var settings = new AppSettings
             {
@@ -61,11 +135,14 @@ namespace LearningBackendAPI.Services
                     Batch = Message(info?.Batch, "infoMessages.batch"),
                     Quiz = Message(info?.Quiz, "infoMessages.quiz")
                 },
+                BannerUrl = existing?.BannerUrl,
+                BannerKey = existing?.BannerKey,
+                TotalPassed = request.TotalPassed ?? existing?.TotalPassed ?? 0,
                 UpdatedAt = DateTime.UtcNow
             };
 
             await _repository.SaveAsync(settings);
-            return ToDto(settings);
+            return await WithStatsAsync(ToDto(settings));
         }
 
         private static string Link(string? value, string field)
@@ -120,7 +197,9 @@ namespace LearningBackendAPI.Services
                 Payment = s.InfoMessages?.Payment ?? "",
                 Batch = s.InfoMessages?.Batch ?? "",
                 Quiz = s.InfoMessages?.Quiz ?? ""
-            }
+            },
+            TotalPassed = s.TotalPassed,
+            BannerUrl = s.BannerUrl ?? ""
         };
     }
 }

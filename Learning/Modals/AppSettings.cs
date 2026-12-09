@@ -38,6 +38,17 @@ namespace LearningBackendAPI.Models
         [BsonElement("infoMessages")]
         public InfoMessages InfoMessages { get; set; } = new();
 
+        // Home-screen banner, uploaded from the admin panel (POST /api/AppSettings/banner). BannerKey is only for replacing / deleting it
+        [BsonElement("bannerUrl")]
+        public string? BannerUrl { get; set; }
+
+        [BsonElement("bannerKey")]
+        public string? BannerKey { get; set; }
+
+        // Entered by the admin; the other figures on the home screen are calculated
+        [BsonElement("totalPassed")]
+        public long TotalPassed { get; set; }
+
         [BsonElement("updatedAt")]
         public DateTime? UpdatedAt { get; set; }
     }

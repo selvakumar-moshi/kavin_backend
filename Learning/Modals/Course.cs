@@ -24,6 +24,14 @@ namespace LearningBackendAPI.Models
         [BsonIgnore]
         public bool IsFree => CourseAmount == 0;
 
+        // Optional course image for the mobile app (uploaded to S3); ImageKey is only for replacing / deleting it
+        [BsonElement("imageUrl")]
+        public string? ImageUrl { get; set; }
+
+        [BsonElement("imageKey")]
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? ImageKey { get; set; }
+
         // "Free" or "Paid", shown in the course list
         [BsonIgnore]
         public string CourseType => IsFree ? Utils.Constants.CourseTypes.Free : Utils.Constants.CourseTypes.Paid;
