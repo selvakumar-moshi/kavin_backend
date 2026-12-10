@@ -5,6 +5,10 @@ namespace LearningBackendAPI.DTOs
     public class LiveClassRequest
     {
         public string? Title { get; set; }
+        // Module the mobile app opens from the push (free text). Update: leave out to keep it, send "" to clear it
+        public string? ModuleName { get; set; }
+        // true sends a push to the students who purchased the course (or syllabus) this belongs to
+        public bool? SendPush { get; set; }
         public string? Description { get; set; }
         // "Paid" (only students enrolled in this course + batch see it) or "Free" (every student). Defaults to Paid on create.
         public string? LiveClassesType { get; set; }

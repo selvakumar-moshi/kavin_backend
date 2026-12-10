@@ -114,8 +114,9 @@ namespace LearningBackendAPI.Services
         // The banner is not part of this body (it has its own endpoint), so it is carried over; so is totalPassed when left out
         private async Task<AppSettingsDto> SaveAsync(AppSettingsDto request, AppSettings? existing)
         {
-            if (request.TotalPassed < 0)
-                throw new InvalidOperationException("totalPassed must be 0 or more");
+            var totalPassed = request.TotalPassed == null
+                ? existing?.TotalPassed ?? new List<PassedCount>()
+                : PassedCounts(request.TotalPassed);
 
             var info = request.InfoMessages;
             var settings = new AppSettings
@@ -137,7 +138,7 @@ namespace LearningBackendAPI.Services
                 },
                 BannerUrl = existing?.BannerUrl,
                 BannerKey = existing?.BannerKey,
-                TotalPassed = request.TotalPassed ?? existing?.TotalPassed ?? 0,
+                TotalPassed = totalPassed,
                 UpdatedAt = DateTime.UtcNow
             };
 
@@ -178,6 +179,27 @@ namespace LearningBackendAPI.Services
             return v;
         }
 
+        // Every entry needs a name (unique, case ignored) and a mark of 0 or more; the order sent is the order shown
+        private static List<PassedCount> PassedCounts(List<PassedCountDto> items)
+        {
+            var result = new List<PassedCount>();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var name = items[i]?.Name?.Trim();
+                if (string.IsNullOrEmpty(name))
+                    throw new InvalidOperationException($"totalPassed[{i}].name is required");
+                if (!names.Add(name))
+                    throw new InvalidOperationException($"totalPassed has \"{name}\" more than once");
+                var mark = items[i].Mark
+                    ?? throw new InvalidOperationException($"totalPassed[{i}].mark is required");
+                if (mark < 0)
+                    throw new InvalidOperationException($"totalPassed[{i}].mark must be 0 or more");
+                result.Add(new PassedCount { Name = name, Mark = mark });
+            }
+            return result;
+        }
+
         // No length limit: info messages can be as long as needed
         private static string Message(string? value, string field) => (value ?? "").Trim();
 
@@ -198,7 +220,7 @@ namespace LearningBackendAPI.Services
                 Batch = s.InfoMessages?.Batch ?? "",
                 Quiz = s.InfoMessages?.Quiz ?? ""
             },
-            TotalPassed = s.TotalPassed,
+            TotalPassed = (s.TotalPassed ?? new()).Select(p => new PassedCountDto { Name = p.Name, Mark = p.Mark }).ToList(),
             BannerUrl = s.BannerUrl ?? ""
         };
     }

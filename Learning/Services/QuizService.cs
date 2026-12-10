@@ -180,6 +180,9 @@ namespace LearningBackendAPI.Services
 
             var quiz = new Quiz
             {
+                ModuleName = ContentPushService.CleanModuleName(request.ModuleName),
+                // Quizzes start as drafts: the push waits for publish
+                PushOnPublish = request.SendPush == true,
                 CourseId = course?.Id,
                 CourseName = course?.CourseName,
                 BatchId = batch?.Id,
@@ -438,6 +441,7 @@ namespace LearningBackendAPI.Services
 
             var quiz = new Quiz
             {
+                ModuleName = source.ModuleName,
                 CourseId = course?.Id,
                 CourseName = course?.CourseName,
                 BatchId = batch?.Id,
@@ -589,6 +593,9 @@ namespace LearningBackendAPI.Services
                 quiz.ExpiresAt = null;
             }
 
+            if (request.ModuleName != null) quiz.ModuleName = ContentPushService.CleanModuleName(request.ModuleName);
+            // An edit always leaves the quiz a draft, so the push waits for publish (sendPush false cancels a waiting one)
+            if (request.SendPush.HasValue) quiz.PushOnPublish = request.SendPush.Value;
             quiz.UpdatedAt = DateTime.UtcNow;
 
             await _quizRepository.UpdateAsync(id, quiz);
@@ -768,6 +775,9 @@ namespace LearningBackendAPI.Services
             quiz.ExpiresAt = expiresAt;
             quiz.PublishVersion += 1;
             quiz.ShuffleQuestions = shuffleQuestions;
+            // Tells the controller a push was waiting for this publish (SendPush is not stored)
+            quiz.SendPush = quiz.PushOnPublish;
+            quiz.PushOnPublish = false;
 
             await _quizRepository.UpdateAsync(id, quiz);
             return quiz;

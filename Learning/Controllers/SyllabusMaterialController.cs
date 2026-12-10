@@ -20,10 +20,14 @@ namespace LearningBackendAPI.Controllers
         private readonly ISyllabusMaterialService _service;
         private readonly IContentViewService _contentViewService;
 
-        public SyllabusMaterialController(ISyllabusMaterialService service, ResponseHelper responseHelper, IContentViewService contentViewService) : base(responseHelper)
+        private readonly IContentPushService _contentPushService;
+
+        public SyllabusMaterialController(ISyllabusMaterialService service, ResponseHelper responseHelper, IContentViewService contentViewService,
+            IContentPushService contentPushService) : base(responseHelper)
         {
             _service = service;
             _contentViewService = contentViewService;
+            _contentPushService = contentPushService;
         }
 
         // Students: the "(New)" badge on each material they haven't opened yet
@@ -45,7 +49,11 @@ namespace LearningBackendAPI.Controllers
         [Authorize(Roles = Constants.Roles.Admin)]
         [RequestSizeLimit(10 * 1024 * 1024)]
         public Task<IActionResult> Create([FromForm] SyllabusMaterialRequest request) => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.CreateAsync(request), "Syllabus material created successfully")));
+        {
+            var material = await _service.CreateAsync(request);
+            await _contentPushService.SendIfRequestedAsync(material, ContentPushTargets.For(material), request.SendPush, isUpdate: false);
+            return Ok(_responseHelper.Success(material, "Syllabus material created successfully"));
+        });
 
         /// <summary>
         /// List materials. Admin sees all; a student sees only what they have paid for. Body or query:
@@ -84,7 +92,11 @@ namespace LearningBackendAPI.Controllers
         [Authorize(Roles = Constants.Roles.Admin)]
         [RequestSizeLimit(10 * 1024 * 1024)]
         public Task<IActionResult> Update(string id, [FromForm] SyllabusMaterialRequest request) => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.UpdateAsync(id, request), "Syllabus material updated successfully")));
+        {
+            var material = await _service.UpdateAsync(id, request);
+            await _contentPushService.SendIfRequestedAsync(material, ContentPushTargets.For(material), request.SendPush, isUpdate: true);
+            return Ok(_responseHelper.Success(material, "Syllabus material updated successfully"));
+        });
 
         [HttpDelete("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]

@@ -46,11 +46,23 @@ namespace LearningBackendAPI.Models
         public string? BannerKey { get; set; }
 
         // Entered by the admin; the other figures on the home screen are calculated
-        [BsonElement("totalPassed")]
-        public long TotalPassed { get; set; }
+        // Stored under a new name: older documents hold "totalPassed" as a single number, which is now ignored
+        [BsonElement("totalPassedList")]
+        public List<PassedCount> TotalPassed { get; set; } = new();
 
         [BsonElement("updatedAt")]
         public DateTime? UpdatedAt { get; set; }
+    }
+
+    // One "Total Passed" entry, e.g. { name: "TNPSC", mark: 50 }
+    [BsonIgnoreExtraElements]
+    public class PassedCount
+    {
+        [BsonElement("name")]
+        public string Name { get; set; } = "";
+
+        [BsonElement("mark")]
+        public decimal Mark { get; set; }
     }
 
     // Text shown when the user taps the Info icon on each screen of the mobile app

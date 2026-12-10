@@ -16,12 +16,15 @@ namespace LearningBackendAPI.Controllers
         private readonly IStudyMaterialService _studyMaterialService;
         private readonly ResponseHelper _responseHelper;
         private readonly IContentViewService _contentViewService;
+        private readonly IContentPushService _contentPushService;
 
         public StudyMaterialController(
             IStudyMaterialService studyMaterialService,
             ResponseHelper responseHelper,
-            IContentViewService contentViewService)
+            IContentViewService contentViewService,
+            IContentPushService contentPushService)
         {
+            _contentPushService = contentPushService;
             _contentViewService = contentViewService;
             _studyMaterialService = studyMaterialService;
             _responseHelper = responseHelper;
@@ -38,6 +41,7 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var result = await _studyMaterialService.CreateStudyMaterialAsync(request);
+                await _contentPushService.SendIfRequestedAsync(result, ContentPushTargets.For(result), request.SendPush, isUpdate: false);
                 return Ok(_responseHelper.Success(result, "Study material created successfully"));
             }
             catch (InvalidOperationException ex)
@@ -118,6 +122,7 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var studyMaterial = await _studyMaterialService.UpdateStudyMaterialAsync(id, request);
+                await _contentPushService.SendIfRequestedAsync(studyMaterial, ContentPushTargets.For(studyMaterial), request.SendPush, isUpdate: true);
                 return Ok(_responseHelper.Success(studyMaterial, "Study material updated successfully"));
             }
             catch (KeyNotFoundException ex)

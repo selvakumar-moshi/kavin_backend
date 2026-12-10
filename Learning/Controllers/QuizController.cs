@@ -17,19 +17,32 @@ namespace LearningBackendAPI.Controllers
         private readonly ResponseHelper _responseHelper;
 
         private readonly IContentViewService _contentViewService;
+        private readonly IContentPushService _contentPushService;
 
         public QuizController(
             IQuizService quizService,
             ResponseHelper responseHelper,
-            IContentViewService contentViewService)
+            IContentViewService contentViewService,
+            IContentPushService contentPushService)
         {
+            _contentPushService = contentPushService;
             _contentViewService = contentViewService;
             _quizService = quizService;
             _responseHelper = responseHelper;
         }
 
         private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-        private static readonly System.Text.Json.JsonSerializerOptions PassageJsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+        // A quiz is a draft after create / update, so students can't open it yet: the push is kept for publish
+        private static void MarkPushWaiting(Models.Quiz quiz)
+        {
+            quiz.SendPush = quiz.PushOnPublish;
+            quiz.PushStatus = quiz.PushOnPublish ? Constants.PushStatuses.Scheduled : Constants.PushStatuses.None;
+            if (quiz.PushOnPublish)
+            {
+                quiz.PushMessage = "The push will be sent when the quiz is published";
+            }
+        }        private static readonly System.Text.Json.JsonSerializerOptions PassageJsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web);
 
         // The admin quiz as stored, except "questions" is rearranged: a regular question stays as it is, and the
         // questions of one passage are gathered into a single entry { passageQuiz, questions[] } placed where the
@@ -102,6 +115,7 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var quiz = await _quizService.CreateQuizAsync(request);
+                MarkPushWaiting(quiz);
                 return Ok(_responseHelper.Success(quiz, "Quiz created successfully"));
             }
             catch (InvalidOperationException ex)
@@ -174,6 +188,7 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var quiz = await _quizService.UpdateQuizAsync(id, request);
+                MarkPushWaiting(quiz);
                 return Ok(_responseHelper.Success(quiz, "Quiz updated successfully"));
             }
             catch (KeyNotFoundException ex)
@@ -199,6 +214,8 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var quiz = await _quizService.PublishQuizAsync(id, request?.StartDate, request?.EndDate, request?.ExpireAt, request?.ShuffleQuestions ?? true);
+                // sendPush on publish decides; left out, a push requested on create / update (quiz.SendPush) goes now
+                await _contentPushService.SendIfRequestedAsync(quiz, ContentPushTargets.For(quiz), request?.SendPush ?? quiz.SendPush, isUpdate: false);
                 return Ok(_responseHelper.Success(quiz, "Quiz published successfully"));
             }
             catch (KeyNotFoundException ex)

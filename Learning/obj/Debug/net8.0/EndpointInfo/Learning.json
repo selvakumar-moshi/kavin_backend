@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.1",
   "info": {
-    "title": "Kavin Backend API",
+    "title": "Learning Backend API",
     "description": "API for Course Management System",
     "version": "v1"
   },
@@ -2190,6 +2190,12 @@
                   "Title": {
                     "type": "string"
                   },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  },
                   "Description": {
                     "type": "string"
                   },
@@ -2210,6 +2216,12 @@
               },
               "encoding": {
                 "Title": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 },
                 "Description": {
@@ -2315,6 +2327,12 @@
                   "Title": {
                     "type": "string"
                   },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  },
                   "Description": {
                     "type": "string"
                   },
@@ -2335,6 +2353,12 @@
               },
               "encoding": {
                 "Title": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 },
                 "Description": {
@@ -2435,6 +2459,12 @@
                   "Title": {
                     "type": "string"
                   },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  },
                   "Description": {
                     "type": "string"
                   },
@@ -2490,6 +2520,12 @@
                   "style": "form"
                 },
                 "Title": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 },
                 "Description": {
@@ -2630,6 +2666,12 @@
                   "Title": {
                     "type": "string"
                   },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  },
                   "Description": {
                     "type": "string"
                   },
@@ -2681,6 +2723,12 @@
                   "style": "form"
                 },
                 "Title": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 },
                 "Description": {
@@ -3087,6 +3135,12 @@
                   "Title": {
                     "type": "string"
                   },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  },
                   "Description": {
                     "type": "string"
                   },
@@ -3107,6 +3161,12 @@
               },
               "encoding": {
                 "Title": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 },
                 "Description": {
@@ -3212,6 +3272,12 @@
                   "Title": {
                     "type": "string"
                   },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  },
                   "Description": {
                     "type": "string"
                   },
@@ -3232,6 +3298,12 @@
               },
               "encoding": {
                 "Title": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 },
                 "Description": {
@@ -3521,6 +3593,12 @@
                   "Title": {
                     "type": "string"
                   },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  },
                   "Description": {
                     "type": "string"
                   },
@@ -3538,6 +3616,12 @@
               },
               "encoding": {
                 "Title": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 },
                 "Description": {
@@ -3694,6 +3778,12 @@
                   "Title": {
                     "type": "string"
                   },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  },
                   "Description": {
                     "type": "string"
                   },
@@ -3711,6 +3801,12 @@
               },
               "encoding": {
                 "Title": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
                   "style": "form"
                 },
                 "Description": {
@@ -4615,8 +4711,10 @@
             "$ref": "#/components/schemas/InfoMessagesDto"
           },
           "totalPassed": {
-            "type": "integer",
-            "format": "int64",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassedCountDto"
+            },
             "nullable": true
           },
           "bannerUrl": {
@@ -4807,6 +4905,14 @@
             "type": "string",
             "nullable": true
           },
+          "moduleName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sendPush": {
+            "type": "boolean",
+            "nullable": true
+          },
           "description": {
             "type": "string",
             "nullable": true
@@ -4948,6 +5054,21 @@
         },
         "additionalProperties": false
       },
+      "PassedCountDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "mark": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "QuizAnswerSubmitItem": {
         "type": "object",
         "properties": {
@@ -5022,6 +5143,10 @@
             "nullable": true
           },
           "shuffleQuestions": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "sendPush": {
             "type": "boolean",
             "nullable": true
           }
@@ -5412,6 +5537,14 @@
         "properties": {
           "title": {
             "type": "string",
+            "nullable": true
+          },
+          "moduleName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sendPush": {
+            "type": "boolean",
             "nullable": true
           },
           "description": {

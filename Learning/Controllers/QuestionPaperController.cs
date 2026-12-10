@@ -16,12 +16,15 @@ namespace LearningBackendAPI.Controllers
         private readonly IQuestionPaperService _questionPaperService;
         private readonly ResponseHelper _responseHelper;
         private readonly IContentViewService _contentViewService;
+        private readonly IContentPushService _contentPushService;
 
         public QuestionPaperController(
             IQuestionPaperService questionPaperService,
             ResponseHelper responseHelper,
-            IContentViewService contentViewService)
+            IContentViewService contentViewService,
+            IContentPushService contentPushService)
         {
+            _contentPushService = contentPushService;
             _contentViewService = contentViewService;
             _questionPaperService = questionPaperService;
             _responseHelper = responseHelper;
@@ -38,6 +41,7 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var result = await _questionPaperService.CreateQuestionPaperAsync(request);
+                await _contentPushService.SendIfRequestedAsync(result, ContentPushTargets.For(result), request.SendPush, isUpdate: false);
                 return Ok(_responseHelper.Success(result, "Question paper created successfully"));
             }
             catch (InvalidOperationException ex)
@@ -118,6 +122,7 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var questionPaper = await _questionPaperService.UpdateQuestionPaperAsync(id, request);
+                await _contentPushService.SendIfRequestedAsync(questionPaper, ContentPushTargets.For(questionPaper), request.SendPush, isUpdate: true);
                 return Ok(_responseHelper.Success(questionPaper, "Question paper updated successfully"));
             }
             catch (KeyNotFoundException ex)

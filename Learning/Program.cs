@@ -53,7 +53,7 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     {
         c.SwaggerDoc("v1", new OpenApiInfo
         {
-            Title = "Kavin Backend API",
+            Title = "Learning Backend API",
             Version = "v1",
             Description = "API for Course Management System"
         });
@@ -116,10 +116,10 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<ISyllabusWiseRepository, SyllabusWiseRepository>();
     services.AddScoped<ISyllabusMaterialRepository, SyllabusMaterialRepository>();
     services.AddScoped<IDeviceTokenRepository, DeviceTokenRepository>();
-services.AddScoped<IContentViewRepository, ContentViewRepository>();
-services.AddScoped<IContentViewService, ContentViewService>();
-services.AddScoped<IAppRatingRepository, AppRatingRepository>();
-services.AddScoped<IAppRatingService, AppRatingService>();
+    services.AddScoped<IContentViewRepository, ContentViewRepository>();
+    services.AddScoped<IContentViewService, ContentViewService>();
+    services.AddScoped<IAppRatingRepository, AppRatingRepository>();
+    services.AddScoped<IAppRatingService, AppRatingService>();
     services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
     services.AddScoped<IModuleRepository, ModuleRepository>();
 
@@ -127,6 +127,7 @@ services.AddScoped<IAppRatingService, AppRatingService>();
     services.AddSingleton<IPushSender, FcmPushSender>();
     services.AddScoped<INotificationPushService, NotificationPushService>();
     services.AddScoped<IPushNotifier, PushNotifier>();
+    services.AddScoped<IContentPushService, ContentPushService>();
     services.AddHostedService<PushSchedulerService>();
 
     // Configure AWS S3 (credentials loaded from appsettings.json)
@@ -219,7 +220,7 @@ void ConfigurePipeline(WebApplication app)
         app.UseSwagger();
         app.UseSwaggerUI(c =>
         {
-            c.SwaggerEndpoint("/swagger/v1/swagger.json", "Kavin Backend API v1");
+            c.SwaggerEndpoint("/swagger/v1/swagger.json", "Learning Backend API v1");
         });
     //}
 
@@ -280,7 +281,7 @@ void SeedAdminUser(IServiceProvider services)
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword),
                 FirstName = "Admin",
                 LastName = "User",
-                PhoneNumber = "0000000000",
+                PhoneNumber = "8098360891",
                 Role = "Admin",
                 CreatedAt = DateTime.UtcNow
             };

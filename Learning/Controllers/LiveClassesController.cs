@@ -19,9 +19,12 @@ namespace LearningBackendAPI.Controllers
     {
         private readonly ILiveClassService _service;
 
-        public LiveClassesController(ILiveClassService service, ResponseHelper responseHelper) : base(responseHelper)
+        private readonly IContentPushService _contentPushService;
+
+        public LiveClassesController(ILiveClassService service, ResponseHelper responseHelper, IContentPushService contentPushService) : base(responseHelper)
         {
             _service = service;
+            _contentPushService = contentPushService;
         }
 
         private bool IsAdmin => User.FindFirstValue(ClaimTypes.Role) == Constants.Roles.Admin;
@@ -35,7 +38,11 @@ namespace LearningBackendAPI.Controllers
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
         public Task<IActionResult> Create([FromBody] LiveClassRequest request) => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.CreateAsync(request), "Live class created successfully")));
+        {
+            var liveClass = await _service.CreateAsync(request);
+            await _contentPushService.SendIfRequestedAsync(liveClass, ContentPushTargets.For(liveClass), request.SendPush, isUpdate: false);
+            return Ok(_responseHelper.Success(liveClass, "Live class created successfully"));
+        });
 
         /// <summary>Admin sees every live class; students don't get the Expired ones, nor Paid ones for a batch they aren't enrolled in.</summary>
         [HttpGet]
@@ -50,7 +57,11 @@ namespace LearningBackendAPI.Controllers
         [HttpPut("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]
         public Task<IActionResult> Update(string id, [FromBody] LiveClassRequest request) => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.UpdateAsync(id, request), "Live class updated successfully")));
+        {
+            var liveClass = await _service.UpdateAsync(id, request);
+            await _contentPushService.SendIfRequestedAsync(liveClass, ContentPushTargets.For(liveClass), request.SendPush, isUpdate: true);
+            return Ok(_responseHelper.Success(liveClass, "Live class updated successfully"));
+        });
 
         [HttpDelete("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]

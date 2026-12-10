@@ -16,12 +16,15 @@ namespace LearningBackendAPI.Controllers
         private readonly IVideoMaterialService _videoMaterialService;
         private readonly ResponseHelper _responseHelper;
         private readonly IContentViewService _contentViewService;
+        private readonly IContentPushService _contentPushService;
 
         public VideoMaterialController(
             IVideoMaterialService videoMaterialService,
             ResponseHelper responseHelper,
-            IContentViewService contentViewService)
+            IContentViewService contentViewService,
+            IContentPushService contentPushService)
         {
+            _contentPushService = contentPushService;
             _contentViewService = contentViewService;
             _videoMaterialService = videoMaterialService;
             _responseHelper = responseHelper;
@@ -37,6 +40,7 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var result = await _videoMaterialService.CreateVideoMaterialAsync(request);
+                await _contentPushService.SendIfRequestedAsync(result, ContentPushTargets.For(result), request.SendPush, isUpdate: false);
                 return Ok(_responseHelper.Success(result, "Video material created successfully"));
             }
             catch (InvalidOperationException ex)
@@ -116,6 +120,7 @@ namespace LearningBackendAPI.Controllers
             try
             {
                 var videoMaterial = await _videoMaterialService.UpdateVideoMaterialAsync(id, request);
+                await _contentPushService.SendIfRequestedAsync(videoMaterial, ContentPushTargets.For(videoMaterial), request.SendPush, isUpdate: true);
                 return Ok(_responseHelper.Success(videoMaterial, "Video material updated successfully"));
             }
             catch (KeyNotFoundException ex)

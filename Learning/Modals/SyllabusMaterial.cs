@@ -6,8 +6,24 @@ namespace LearningBackendAPI.Models
     // A PDF filed under a folder (and sub folder) from GET /api/Folder. A student sees it once a verified
     // syllabus wise payment covers its folder.
     [BsonIgnoreExtraElements]
-    public class SyllabusMaterial
+    public class SyllabusMaterial : LearningBackendAPI.Services.IContentPushResult
     {
+        // Module the mobile app opens when the push is tapped (free text, as the app's module routing expects). Kept until changed.
+        [BsonElement("moduleName")]
+        public string? ModuleName { get; set; }
+
+        // Only in the create / update response (not stored): whether sendPush was true and how the push went
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? SendPush { get; set; }
+
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? PushStatus { get; set; }
+
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? PushMessage { get; set; }
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
         public string Id { get; set; } = string.Empty;

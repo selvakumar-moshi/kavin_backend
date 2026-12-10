@@ -48,6 +48,7 @@ namespace LearningBackendAPI.Services
 
             var material = await _repository.CreateAsync(new SyllabusMaterial
             {
+                ModuleName = ContentPushService.CleanModuleName(request.ModuleName),
                 Title = request.Title.Trim(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 FolderId = folder.FolderId!,
@@ -147,6 +148,7 @@ namespace LearningBackendAPI.Services
                 material.PdfKey = key;
             }
 
+            if (request.ModuleName != null) material.ModuleName = ContentPushService.CleanModuleName(request.ModuleName);
             await _repository.UpdateAsync(material);
             // The old file goes only after the update is saved, so a failed update never loses the file it still points to
             if (!string.IsNullOrWhiteSpace(oldKey))

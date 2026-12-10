@@ -14,5 +14,8 @@ namespace LearningBackendAPI.DTOs
 
         // Show each student the questions in a different order (default: true)
         public bool? ShuffleQuestions { get; set; }
+
+        // true sends the "New Quiz Added" push now. Left out: it is sent only if sendPush was true on the quiz's create / update
+        public bool? SendPush { get; set; }
     }
 }
