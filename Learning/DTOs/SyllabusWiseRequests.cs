@@ -10,6 +10,10 @@ namespace LearningBackendAPI.DTOs
         // A folder or sub folder id from GET /api/Folder: one price for it and everything nested below it.
         // Leave it empty for a plan that covers every syllabusWise quiz. On update, send "" to clear it.
         public string? FolderId { get; set; }
+        // Optional image shown in the mobile app: JPG, PNG or WEBP, max 5 MB. On update a new image replaces the current one
+        public IFormFile? Image { get; set; }
+        // Update only: true removes the current image (ignored when a new Image is sent)
+        public bool? RemoveImage { get; set; }
     }
 
     // POST /api/SyllabusWise/payment (multipart/form-data) - the student uploads the screenshot of their payment.

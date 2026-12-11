@@ -13,6 +13,9 @@ namespace LearningBackendAPI.DTOs
         public string? WhatsappNumber { get; set; }
         public InfoMessagesDto? InfoMessages { get; set; }
 
+        // { "name": "...", "phoneNumber": "..." }. Like the other fields, a PUT without it clears it
+        public GooglePaymentDto? GooglePayment { get; set; }
+
         // Admin-entered list: [{ "name": "TNPSC", "mark": 50 }, { "name": "Police", "mark": 100 }].
         // On PUT, leaving it out (or null) keeps the saved list; [] clears it
         public List<PassedCountDto>? TotalPassed { get; set; }
@@ -26,6 +29,13 @@ namespace LearningBackendAPI.DTOs
         // Average of every student's rating (1-5, one decimal; 0 when nobody has rated yet) and how many students rated
         public double? AverageRating { get; set; }
         public long? TotalRatings { get; set; }
+    }
+
+    public class GooglePaymentDto
+    {
+        public string? Name { get; set; }
+        // Digits with an optional leading + (8-15 digits); spaces, dashes and brackets are removed
+        public string? PhoneNumber { get; set; }
     }
 
     public class PassedCountDto

@@ -30,6 +30,14 @@ namespace LearningBackendAPI.Models
         [BsonIgnore]
         public string? FolderName { get; set; }
 
+        // Optional image for the mobile app (uploaded to S3); ImageKey is only for replacing / deleting it
+        [BsonElement("imageUrl")]
+        public string? ImageUrl { get; set; }
+
+        [BsonElement("imageKey")]
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? ImageKey { get; set; }
+
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 

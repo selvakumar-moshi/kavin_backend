@@ -38,13 +38,15 @@ namespace LearningBackendAPI.Controllers
         /// <summary>Body: { title, description?, amount } (Admin only)</summary>
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
-        public Task<IActionResult> CreatePlan([FromBody] SyllabusWisePlanRequest request) => HandleAsync(async () =>
+        [Consumes("multipart/form-data")]
+        public Task<IActionResult> CreatePlan([FromForm] SyllabusWisePlanRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.CreatePlanAsync(request), "Plan created successfully")));
 
         /// <summary>Body: { title?, description?, amount? } - only what is sent changes (Admin only)</summary>
         [HttpPut("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]
-        public Task<IActionResult> UpdatePlan(string id, [FromBody] SyllabusWisePlanRequest request) => HandleAsync(async () =>
+        [Consumes("multipart/form-data")]
+        public Task<IActionResult> UpdatePlan(string id, [FromForm] SyllabusWisePlanRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.UpdatePlanAsync(id, request), "Plan updated successfully")));
 
         [HttpDelete("{id}")]

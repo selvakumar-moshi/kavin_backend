@@ -53,7 +53,7 @@ namespace LearningBackendAPI.Services
                 ?? throw new KeyNotFoundException("App settings have not been created yet. Use POST to create them.");
 
             // Its own folder per upload, so the new URL never serves a cached copy of the old banner
-            var (url, key) = await _fileStorage.UploadImageAsync(file, $"{BannerFolder}/{Guid.NewGuid():N}", Path.GetFileName(file.FileName));
+            var (url, key) = await _fileStorage.UploadImageAsync(file, $"{BannerFolder}/", Path.GetFileName(file.FileName));
             var oldKey = settings.BannerKey;
             settings.BannerUrl = url;
             settings.BannerKey = key;
@@ -129,6 +129,11 @@ namespace LearningBackendAPI.Services
                 LearningHubLink = Link(request.LearningHubLink, "learningHubLink"),
                 SupportEmail = Email(request.SupportEmail),
                 WhatsappNumber = Phone(request.WhatsappNumber),
+                GooglePayment = new GooglePayment
+                {
+                    Name = (request.GooglePayment?.Name ?? "").Trim(),
+                    PhoneNumber = Phone(request.GooglePayment?.PhoneNumber, "googlePayment.phoneNumber")
+                },
                 InfoMessages = new InfoMessages
                 {
                     Login = Message(info?.Login, "infoMessages.login"),
@@ -170,12 +175,12 @@ namespace LearningBackendAPI.Services
         }
 
         // Digits with an optional leading +; spaces, dashes and brackets are stripped. Country code expected.
-        private static string Phone(string? value)
+        private static string Phone(string? value, string field = "whatsappNumber")
         {
             var v = Regex.Replace(value ?? "", @"[\s\-()]", "");
             if (v.Length == 0) return "";
             if (!Regex.IsMatch(v, @"^\+?\d{8,15}$"))
-                throw new InvalidOperationException("whatsappNumber must be 8-15 digits, with country code (e.g. +919876543210)");
+                throw new InvalidOperationException($"{field} must be 8-15 digits, with country code (e.g. +919876543210)");
             return v;
         }
 
@@ -213,6 +218,11 @@ namespace LearningBackendAPI.Services
             LearningHubLink = s.LearningHubLink,
             SupportEmail = s.SupportEmail,
             WhatsappNumber = s.WhatsappNumber,
+            GooglePayment = new GooglePaymentDto
+            {
+                Name = s.GooglePayment?.Name ?? "",
+                PhoneNumber = s.GooglePayment?.PhoneNumber ?? ""
+            },
             InfoMessages = new InfoMessagesDto
             {
                 Login = s.InfoMessages?.Login ?? "",

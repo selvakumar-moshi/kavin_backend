@@ -7,6 +7,18 @@ namespace LearningBackendAPI.DTOs
         public string? PhoneNumber { get; set; }
         public string? District { get; set; }
         public List<CourseEnrollmentRequest>? Courses { get; set; }
+        // Admin only (PUT /api/User/{id}): Syllabus Wise plans to give the student. A plan the student already has is left as it is,
+        // so sending the full list again on every edit is fine. Nothing is removed by leaving a plan out.
+        public List<SyllabusEnrollmentRequest>? Syllabus { get; set; }
+    }
+
+    public class SyllabusEnrollmentRequest
+    {
+        // A plan id from GET /api/SyllabusWise
+        public string PlanId { get; set; } = string.Empty;
+        // Left out / true: the student pays for it (Pending until they upload a payment and the admin verifies it).
+        // false: the admin grants it free (Verified - unlocked now). A free (0) plan is always Verified.
+        public bool? PaymentRequired { get; set; }
     }
 
     public class CourseEnrollmentRequest

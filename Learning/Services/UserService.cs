@@ -327,6 +327,11 @@ namespace LearningBackendAPI.Services
                 throw new KeyNotFoundException("User not found");
             }
 
+            // Checked before anything is saved, so a wrong plan id never leaves the user half updated
+            var syllabusPlans = allowCourseEnrollment && request.Syllabus is { Count: > 0 }
+                ? await ResolveSyllabusPlansAsync(request.Syllabus)
+                : new List<(SyllabusWisePlan Plan, bool? PaymentRequired)>();
+
             if (!string.IsNullOrWhiteSpace(request.FirstName))
             {
                 user.FirstName = request.FirstName.Trim();
@@ -354,7 +359,64 @@ namespace LearningBackendAPI.Services
                 await AddCourseEnrollmentsAsync(id, request.Courses, adminUserId);
             }
 
+            foreach (var (plan, paymentRequired) in syllabusPlans)
+            {
+                await AddSyllabusPlanAsync(id, plan, paymentRequired, adminUserId);
+            }
+
             return MapToUserDto(user);
+        }
+
+        private async Task<List<(SyllabusWisePlan Plan, bool? PaymentRequired)>> ResolveSyllabusPlansAsync(List<SyllabusEnrollmentRequest> items)
+        {
+            var result = new List<(SyllabusWisePlan, bool?)>();
+            foreach (var item in items)
+            {
+                if (string.IsNullOrWhiteSpace(item?.PlanId))
+                {
+                    throw new InvalidOperationException("syllabus.planId is required");
+                }
+                var plan = await _syllabusWiseRepository.GetPlanByIdAsync(item.PlanId.Trim())
+                    ?? throw new InvalidOperationException($"Syllabus wise plan {item.PlanId} not found");
+                // The same plan twice: the last entry decides
+                result.RemoveAll(r => r.Item1.Id == plan.Id);
+                result.Add((plan, item.PaymentRequired));
+            }
+            return result;
+        }
+
+        // Gives the student a plan the same way a payment would: one record per student and plan. A plan they already have
+        // is not touched, except that paymentRequired = false grants (verifies) one still waiting for payment.
+        private async Task AddSyllabusPlanAsync(string userId, SyllabusWisePlan plan, bool? paymentRequired, string? adminUserId)
+        {
+            var granted = plan.Amount == 0 || paymentRequired == false;
+            var existing = await _syllabusWiseRepository.GetPaymentAsync(userId, plan.Id);
+            if (existing != null)
+            {
+                if (granted && existing.PaymentStatus != Constants.PaymentStatuses.Verified)
+                {
+                    existing.PaymentStatus = Constants.PaymentStatuses.Verified;
+                    existing.VerifiedAt = DateTime.UtcNow;
+                    existing.VerifiedByAdminId = adminUserId;
+                    existing.UpdatedAt = DateTime.UtcNow;
+                    await _syllabusWiseRepository.UpdatePaymentAsync(existing);
+                }
+                return;
+            }
+
+            await _syllabusWiseRepository.CreatePaymentAsync(new SyllabusWisePayment
+            {
+                UserId = userId,
+                PlanId = plan.Id,
+                // Copied now, so later plan edits don't rewrite what the student was given
+                PlanTitle = plan.Title,
+                Amount = plan.Amount,
+                FolderId = plan.FolderId,
+                PaymentMethod = granted ? "Admin" : null,
+                PaymentStatus = granted ? Constants.PaymentStatuses.Verified : Constants.PaymentStatuses.Pending,
+                VerifiedAt = granted ? DateTime.UtcNow : null,
+                VerifiedByAdminId = granted ? adminUserId : null
+            });
         }
 
         // Admin adds or moves a student into a batch. Every batch the student is in is its own enrollment (own amount, payment,

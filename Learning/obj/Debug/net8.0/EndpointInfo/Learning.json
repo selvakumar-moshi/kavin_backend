@@ -3901,19 +3901,51 @@
         ],
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/SyllabusWisePlanRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SyllabusWisePlanRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/SyllabusWisePlanRequest"
+                "type": "object",
+                "properties": {
+                  "Title": {
+                    "type": "string"
+                  },
+                  "Description": {
+                    "type": "string"
+                  },
+                  "Amount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "FolderId": {
+                    "type": "string"
+                  },
+                  "Image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveImage": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "encoding": {
+                "Title": {
+                  "style": "form"
+                },
+                "Description": {
+                  "style": "form"
+                },
+                "Amount": {
+                  "style": "form"
+                },
+                "FolderId": {
+                  "style": "form"
+                },
+                "Image": {
+                  "style": "form"
+                },
+                "RemoveImage": {
+                  "style": "form"
+                }
               }
             }
           }
@@ -3964,19 +3996,51 @@
         ],
         "requestBody": {
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/SyllabusWisePlanRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SyllabusWisePlanRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/SyllabusWisePlanRequest"
+                "type": "object",
+                "properties": {
+                  "Title": {
+                    "type": "string"
+                  },
+                  "Description": {
+                    "type": "string"
+                  },
+                  "Amount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "FolderId": {
+                    "type": "string"
+                  },
+                  "Image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveImage": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "encoding": {
+                "Title": {
+                  "style": "form"
+                },
+                "Description": {
+                  "style": "form"
+                },
+                "Amount": {
+                  "style": "form"
+                },
+                "FolderId": {
+                  "style": "form"
+                },
+                "Image": {
+                  "style": "form"
+                },
+                "RemoveImage": {
+                  "style": "form"
+                }
               }
             }
           }
@@ -4710,6 +4774,9 @@
           "infoMessages": {
             "$ref": "#/components/schemas/InfoMessagesDto"
           },
+          "googlePayment": {
+            "$ref": "#/components/schemas/GooglePaymentDto"
+          },
           "totalPassed": {
             "type": "array",
             "items": {
@@ -4870,6 +4937,20 @@
             "nullable": true
           },
           "batchId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GooglePaymentDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneNumber": {
             "type": "string",
             "nullable": true
           }
@@ -5347,6 +5428,20 @@
         },
         "additionalProperties": false
       },
+      "SyllabusEnrollmentRequest": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "nullable": true
+          },
+          "paymentRequired": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "SyllabusMaterialSearchRequest": {
         "type": "object",
         "properties": {
@@ -5386,29 +5481,6 @@
           },
           "sendPush": {
             "type": "boolean",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "SyllabusWisePlanRequest": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string",
-            "nullable": true
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "amount": {
-            "type": "number",
-            "format": "double",
-            "nullable": true
-          },
-          "folderId": {
-            "type": "string",
             "nullable": true
           }
         },
@@ -5481,6 +5553,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CourseEnrollmentRequest"
+            },
+            "nullable": true
+          },
+          "syllabus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyllabusEnrollmentRequest"
             },
             "nullable": true
           }

@@ -38,6 +38,10 @@ namespace LearningBackendAPI.Models
         [BsonElement("infoMessages")]
         public InfoMessages InfoMessages { get; set; } = new();
 
+        // The Google Pay account students pay to (shown on the payment screen)
+        [BsonElement("googlePayment")]
+        public GooglePayment GooglePayment { get; set; } = new();
+
         // Home-screen banner, uploaded from the admin panel (POST /api/AppSettings/banner). BannerKey is only for replacing / deleting it
         [BsonElement("bannerUrl")]
         public string? BannerUrl { get; set; }
@@ -52,6 +56,16 @@ namespace LearningBackendAPI.Models
 
         [BsonElement("updatedAt")]
         public DateTime? UpdatedAt { get; set; }
+    }
+
+    [BsonIgnoreExtraElements]
+    public class GooglePayment
+    {
+        [BsonElement("name")]
+        public string Name { get; set; } = "";
+
+        [BsonElement("phoneNumber")]
+        public string PhoneNumber { get; set; } = "";
     }
 
     // One "Total Passed" entry, e.g. { name: "TNPSC", mark: 50 }

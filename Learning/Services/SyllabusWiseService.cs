@@ -89,13 +89,30 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException("Amount is required and can't be negative");
             }
 
-            var plan = await _repository.CreatePlanAsync(new SyllabusWisePlan
+            var folderId = await ResolveFolderIdAsync(request.FolderId);
+            ValidatePlanImage(request.Image);
+            var newPlan = new SyllabusWisePlan
             {
                 Title = request.Title.Trim(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 Amount = request.Amount.Value,
-                FolderId = await ResolveFolderIdAsync(request.FolderId)
-            });
+                FolderId = folderId
+            };
+            if (request.Image != null)
+            {
+                (newPlan.ImageUrl, newPlan.ImageKey) = await UploadPlanImageAsync(request.Image);
+            }
+
+            SyllabusWisePlan plan;
+            try
+            {
+                plan = await _repository.CreatePlanAsync(newPlan);
+            }
+            catch
+            {
+                await DeleteFileQuietlyAsync(newPlan.ImageKey);
+                throw;
+            }
             await FillFolderNameAsync(plan);
             return plan;
         }
@@ -130,15 +147,70 @@ namespace LearningBackendAPI.Services
                 plan.FolderId = await ResolveFolderIdAsync(request.FolderId);
             }
 
-            await _repository.UpdatePlanAsync(plan);
+            ValidatePlanImage(request.Image);
+            var oldImageKey = plan.ImageKey;
+            var imageChanged = false;
+            if (request.Image != null)
+            {
+                (plan.ImageUrl, plan.ImageKey) = await UploadPlanImageAsync(request.Image);
+                imageChanged = true;
+            }
+            else if (request.RemoveImage == true && plan.ImageKey != null)
+            {
+                plan.ImageUrl = null;
+                plan.ImageKey = null;
+                imageChanged = true;
+            }
+
+            try
+            {
+                await _repository.UpdatePlanAsync(plan);
+            }
+            catch
+            {
+                // Keep the old image; drop the one just uploaded
+                if (request.Image != null) await DeleteFileQuietlyAsync(plan.ImageKey);
+                throw;
+            }
+            // The old file goes only once the plan no longer points at it
+            if (imageChanged) await DeleteFileQuietlyAsync(oldImageKey);
             await FillFolderNameAsync(plan);
             return plan;
         }
 
+        private const string PlanImageFolder = "coaching/SyllabusWise";
+        private static readonly string[] PlanImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
+
+        // Checked before anything is saved or uploaded
+        private static void ValidatePlanImage(IFormFile? file)
+        {
+            if (file == null) return;
+            if (file.Length == 0)
+                throw new InvalidOperationException("Image is empty");
+            if (!PlanImageExtensions.Contains(Path.GetExtension(file.FileName).ToLowerInvariant()))
+                throw new InvalidOperationException("Only JPG, PNG, or WEBP images are allowed");
+            if (file.Length > MaxScreenshotSizeInBytes)
+                throw new InvalidOperationException("Image size must not exceed 5 MB");
+        }
+
+        // Each upload gets its own folder, so two plans with the same file name never overwrite or delete each other's image
+        private Task<(string Url, string Key)> UploadPlanImageAsync(IFormFile file) =>
+            _fileStorageService.UploadImageAsync(file, $"{PlanImageFolder}/{Guid.NewGuid():N}", Path.GetFileName(file.FileName));
+
+        // A file that can't be deleted from S3 must not fail the change - it is only an orphan
+        private async Task DeleteFileQuietlyAsync(string? key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) return;
+            try { await _fileStorageService.DeleteAsync(key); } catch { }
+        }
+
         public async Task DeletePlanAsync(string id)
         {
-            await GetPlanAsync(id);
-            await _repository.DeletePlanAsync(id);
+            var plan = await GetPlanAsync(id);
+            if (await _repository.DeletePlanAsync(id))
+            {
+                await DeleteFileQuietlyAsync(plan.ImageKey);
+            }
         }
 
         // ---------- Payments ----------
