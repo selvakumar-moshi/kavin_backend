@@ -2,6 +2,9 @@ namespace LearningBackendAPI.DTOs
 {
     public class QuizUpdateRequest
     {
+        // Left out keeps it; "" clears it (with its batch). Changing it drops a batch of the old course unless batchId is sent too
+        public string? CourseId { get; set; }
+        // Left out keeps it; "" clears it
         public string? BatchId { get; set; }
         public string? Title { get; set; }
         // Module the mobile app opens from the push (free text). Update: leave out to keep it, send "" to clear it

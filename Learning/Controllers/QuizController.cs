@@ -36,6 +36,8 @@ namespace LearningBackendAPI.Controllers
         // A quiz is a draft after create / update, so students can't open it yet: the push is kept for publish
         private static void MarkPushWaiting(Models.Quiz quiz)
         {
+            // A saved draft says what it still needs before it can be published (empty = ready)
+            quiz.MissingForPublish = LearningBackendAPI.Services.QuizService.GetPublishProblems(quiz);
             quiz.SendPush = quiz.PushOnPublish;
             quiz.PushStatus = quiz.PushOnPublish ? Constants.PushStatuses.Scheduled : Constants.PushStatuses.None;
             if (quiz.PushOnPublish)
@@ -273,8 +275,16 @@ namespace LearningBackendAPI.Controllers
             {
                 if (IsAdmin)
                 {
+                    var adminFilter = request?.GlobalFilter == null ? new Dictionary<string, string>() : new Dictionary<string, string>(request.GlobalFilter);
+                    if (!string.IsNullOrWhiteSpace(request?.Status) && !string.Equals(request.Status.Trim(), "All", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var status = request.Status.Trim();
+                        adminFilter["status"] = string.Equals(status, Constants.QuizStatuses.Draft, StringComparison.OrdinalIgnoreCase) ? Constants.QuizStatuses.Draft
+                            : string.Equals(status, Constants.QuizStatuses.Published, StringComparison.OrdinalIgnoreCase) ? Constants.QuizStatuses.Published
+                            : throw new InvalidOperationException("status must be Draft, Published or All");
+                    }
                     var quizzes = await _quizService.GetAllQuizzesForAdminAsync(
-                        request?.SearchTerm, request?.GlobalFilter, request?.PageNumber ?? 1, request?.PageSize ?? 10, ToClassificationFilter(request));
+                        request?.SearchTerm, adminFilter.Count > 0 ? adminFilter : null, request?.PageNumber ?? 1, request?.PageSize ?? 10, ToClassificationFilter(request));
                     return Ok(_responseHelper.Success(quizzes, "Quizzes retrieved successfully"));
                 }
 

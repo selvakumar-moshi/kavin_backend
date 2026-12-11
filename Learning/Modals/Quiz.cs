@@ -88,6 +88,11 @@ namespace LearningBackendAPI.Models
         public string? PushMessage { get; set; }
 
         // sendPush was true while the quiz was a draft: the push goes out when it is published, then this is cleared
+        // Admin responses only (not stored): what this draft still needs before it can be published; empty = ready
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? MissingForPublish { get; set; }
+
         [BsonElement("pushOnPublish")]
         public bool PushOnPublish { get; set; }
         [BsonId]

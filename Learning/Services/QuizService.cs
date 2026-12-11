@@ -60,10 +60,9 @@ namespace LearningBackendAPI.Services
                     : Constants.MaterialAccess.Normalize(request.QuizToView);
             var isFree = quizToView == Constants.MaterialAccess.Free;
 
-            // Course and batch are mandatory for a Paid quiz (they decide who can attempt it) and
-            // optional for a Free quiz (open to every student). If a Free quiz still gets them, they're validated.
-            // A Paid syllabusWise quiz needs neither: it is unlocked by the student's syllabus wise payment.
-            var needsCourse = !isFree && quizType != Constants.QuizTypes.SyllabusWise;
+            // A quiz is created as a draft, so it can be saved half done (e.g. when the admin leaves the page): only the quiz type
+            // is required here. What a student needs - title, questions, course + batch for a Paid quiz, folder - is checked at
+            // publish (see GetPublishProblems). Whatever is sent is still validated.
             Course? course = null;
             if (!string.IsNullOrWhiteSpace(request.CourseId))
             {
@@ -72,15 +71,6 @@ namespace LearningBackendAPI.Services
                 {
                     throw new InvalidOperationException("Course not found");
                 }
-            }
-            else if (needsCourse)
-            {
-                throw new InvalidOperationException("Course is required for a Paid quiz");
-            }
-
-            if (needsCourse && string.IsNullOrWhiteSpace(request.BatchId))
-            {
-                throw new InvalidOperationException("Batch is required for a Paid quiz");
             }
 
             if (!string.IsNullOrWhiteSpace(request.BatchId) && course == null)
@@ -119,15 +109,7 @@ namespace LearningBackendAPI.Services
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(request.Title))
-            {
-                throw new InvalidOperationException("Title is required");
-            }
-
-            if (request.Questions == null || request.Questions.Count == 0)
-            {
-                throw new InvalidOperationException("At least one question is required");
-            }
+            request.Questions ??= new List<QuizQuestionInput>();
 
             async Task<Batch?> LoadBatchAsync()
             {
@@ -155,7 +137,7 @@ namespace LearningBackendAPI.Services
             try
             {
                 var batchTask = LoadBatchAsync();
-                var folderTask = ValidateFolderForTypeAsync(quizType, request.FolderId, request.SubFolderId);
+                var folderTask = ValidateFolderForTypeAsync(quizType, request.FolderId, request.SubFolderId, required: false);
                 await Task.WhenAll(batchTask, folderTask, uploadTask);
                 batch = batchTask.Result;
                 folder = folderTask.Result;
@@ -192,7 +174,7 @@ namespace LearningBackendAPI.Services
                 FolderName = folder.FolderName,
                 SubFolderId = folder.SubFolderId,
                 SubFolderName = folder.SubFolderName,
-                Title = request.Title.Trim(),
+                Title = (request.Title ?? "").Trim(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 SourceFileName = source?.Name,
                 SourceFileUrl = source?.Url,
@@ -490,8 +472,39 @@ namespace LearningBackendAPI.Services
                 throw new KeyNotFoundException(Constants.Messages.QuizNotFound);
             }
 
-            if (!string.IsNullOrWhiteSpace(request.BatchId))
+            // Course: left out keeps it; "" clears it (and its batch); a new course drops a batch of the old course unless a batch
+            // of the new one is sent too. A draft can be saved without them - publish checks a Paid quiz has both.
+            if (request.CourseId != null)
             {
+                if (string.IsNullOrWhiteSpace(request.CourseId))
+                {
+                    quiz.CourseId = null;
+                    quiz.CourseName = null;
+                    quiz.BatchId = null;
+                    quiz.BatchTitle = null;
+                }
+                else if (request.CourseId.Trim() != quiz.CourseId)
+                {
+                    var course = await _courseRepository.GetByIdAsync(request.CourseId.Trim())
+                        ?? throw new InvalidOperationException("Course not found");
+                    quiz.CourseId = course.Id;
+                    quiz.CourseName = course.CourseName;
+                    quiz.BatchId = null;
+                    quiz.BatchTitle = null;
+                }
+            }
+
+            if (request.BatchId != null && string.IsNullOrWhiteSpace(request.BatchId))
+            {
+                quiz.BatchId = null;
+                quiz.BatchTitle = null;
+            }
+            else if (!string.IsNullOrWhiteSpace(request.BatchId))
+            {
+                if (string.IsNullOrWhiteSpace(quiz.CourseId))
+                {
+                    throw new InvalidOperationException("Course is required when a batch is selected");
+                }
                 var batch = await _batchRepository.GetByIdAsync(request.BatchId);
                 if (batch == null)
                 {
@@ -518,7 +531,7 @@ namespace LearningBackendAPI.Services
                 var keepFolder = request.FolderId == null && Constants.QuizTypes.UsesFolders(quiz.QuizType) && quiz.FolderId != null;
                 var folder = keepFolder
                     ? new FolderSelection { FolderId = quiz.FolderId, FolderName = quiz.FolderName, SubFolderId = quiz.SubFolderId, SubFolderName = quiz.SubFolderName }
-                    : await ValidateFolderForTypeAsync(quiz.QuizType, request.FolderId, request.SubFolderId);
+                    : await ValidateFolderForTypeAsync(quiz.QuizType, request.FolderId, request.SubFolderId, required: false);
                 quiz.FolderId = folder.FolderId;
                 quiz.FolderName = folder.FolderName;
                 quiz.SubFolderId = folder.SubFolderId;
@@ -560,11 +573,7 @@ namespace LearningBackendAPI.Services
             }
             ApplyMarkPerQuestion(quiz, request.MarkPerQuestion);
 
-            if (quiz.QuizToView != Constants.MaterialAccess.Free && string.IsNullOrWhiteSpace(quiz.CourseId)
-                && quiz.QuizType != Constants.QuizTypes.SyllabusWise)
-            {
-                throw new InvalidOperationException("This quiz has no course, so it can only be Free - create a new Paid quiz with a course and batch instead");
-            }
+            // A Paid quiz without a course / batch can be saved as a draft; publish refuses it until both are set
 
             // Word file: a new one replaces the saved one; removeSourceFile clears it. The old S3 object is deleted
             // only after the quiz is saved, so a failed update never loses the file it still points to.
@@ -611,14 +620,9 @@ namespace LearningBackendAPI.Services
             for (var i = 0; i < questions.Count; i++)
             {
                 var q = questions[i];
-                var prev = existing != null && i < existing.Count ? existing[i] : null;
 
-                // Text OR an image is enough (an image already saved on the question counts too)
-                RequireTextOrImage(i + 1, "the question", q.QuestionText, q.QuestionImage, q.RemoveQuestionImage == true ? null : prev?.QuestionImageUrl);
-                RequireTextOrImage(i + 1, "option A", q.OptionA, q.OptionAImage, q.RemoveOptionAImage == true ? null : prev?.OptionAImageUrl);
-                RequireTextOrImage(i + 1, "option B", q.OptionB, q.OptionBImage, q.RemoveOptionBImage == true ? null : prev?.OptionBImageUrl);
-                RequireTextOrImage(i + 1, "option C", q.OptionC, q.OptionCImage, q.RemoveOptionCImage == true ? null : prev?.OptionCImageUrl);
-
+                // A draft may hold half-written questions: a missing question text / option / answer is reported at publish
+                // (GetPublishProblems). Only values that are wrong, not missing, are refused here.
                 if (!string.IsNullOrWhiteSpace(q.CorrectOption) &&
                     !Constants.QuizOptions.All.Contains(q.CorrectOption.ToUpperInvariant()))
                 {
@@ -628,12 +632,6 @@ namespace LearningBackendAPI.Services
                 if (q.Mark.HasValue && q.Mark.Value <= 0)
                 {
                     throw new InvalidOperationException(Constants.Messages.InvalidMark);
-                }
-
-                if (string.Equals(q.CorrectOption, "D", StringComparison.OrdinalIgnoreCase) &&
-                    string.IsNullOrWhiteSpace(q.OptionD) && q.OptionDImage == null)
-                {
-                    throw new InvalidOperationException("Option D cannot be the correct answer when it is empty");
                 }
             }
 
@@ -673,12 +671,46 @@ namespace LearningBackendAPI.Services
             return items;
         }
 
-        private static void RequireTextOrImage(int questionNumber, string part, string? text, IFormFile? newImage, string? savedImageUrl)
+        // Everything a draft still needs before students can get it; empty = ready to publish. Shown to the admin as
+        // missingForPublish, and publish refuses the quiz while the list isn't empty.
+        public static List<string> GetPublishProblems(Quiz quiz)
         {
-            if (string.IsNullOrWhiteSpace(text) && (newImage == null || newImage.Length == 0) && string.IsNullOrWhiteSpace(savedImageUrl))
+            var problems = new List<string>();
+            if (string.IsNullOrWhiteSpace(quiz.Title))
             {
-                throw new InvalidOperationException($"Question {questionNumber}: provide text or an image for {part}");
+                problems.Add("Title is required");
             }
+            // Course and batch decide who can attempt a Paid quiz; a Paid syllabusWise quiz is unlocked by the syllabus payment instead
+            if (quiz.QuizToView != Constants.MaterialAccess.Free && quiz.QuizType != Constants.QuizTypes.SyllabusWise)
+            {
+                if (string.IsNullOrWhiteSpace(quiz.CourseId)) problems.Add("Course is required for a Paid quiz");
+                if (string.IsNullOrWhiteSpace(quiz.BatchId)) problems.Add("Batch is required for a Paid quiz");
+            }
+            if (Constants.QuizTypes.UsesFolders(quiz.QuizType) && string.IsNullOrWhiteSpace(quiz.FolderId))
+            {
+                problems.Add($"Folder is required for a {quiz.QuizType} quiz");
+            }
+            if (quiz.Questions.Count == 0)
+            {
+                problems.Add("At least one question is required");
+            }
+            foreach (var q in quiz.Questions.OrderBy(q => q.QuestionNumber))
+            {
+                var missing = new List<string>();
+                if (string.IsNullOrWhiteSpace(q.QuestionText) && string.IsNullOrWhiteSpace(q.QuestionImageUrl)) missing.Add("question text or image");
+                if (string.IsNullOrWhiteSpace(q.OptionA) && string.IsNullOrWhiteSpace(q.OptionAImageUrl)) missing.Add("option A");
+                if (string.IsNullOrWhiteSpace(q.OptionB) && string.IsNullOrWhiteSpace(q.OptionBImageUrl)) missing.Add("option B");
+                if (string.IsNullOrWhiteSpace(q.OptionC) && string.IsNullOrWhiteSpace(q.OptionCImageUrl)) missing.Add("option C");
+                if (string.IsNullOrWhiteSpace(q.CorrectOption)) missing.Add("correct answer");
+                // Option D is optional, but it can't be the correct answer if it's empty
+                else if (q.CorrectOption == "D" && string.IsNullOrWhiteSpace(q.OptionD) && string.IsNullOrWhiteSpace(q.OptionDImageUrl))
+                    missing.Add("option D (it is the correct answer)");
+                if (missing.Count > 0)
+                {
+                    problems.Add($"Question {q.QuestionNumber}: {string.Join(", ", missing)} missing");
+                }
+            }
+            return problems;
         }
 
         private const string QuestionImageFolder = "coaching/Question";
@@ -750,23 +782,11 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException(Constants.Messages.QuizAlreadyPublished);
             }
 
-            if (quiz.Questions.Count == 0)
+            // A draft can be saved half done; this is where it must be complete
+            var problems = GetPublishProblems(quiz);
+            if (problems.Count > 0)
             {
-                throw new InvalidOperationException(Constants.Messages.QuizIncomplete);
-            }
-
-            var incomplete = quiz.Questions.Any(q =>
-                (string.IsNullOrWhiteSpace(q.QuestionText) && string.IsNullOrWhiteSpace(q.QuestionImageUrl)) ||
-                (string.IsNullOrWhiteSpace(q.OptionA) && string.IsNullOrWhiteSpace(q.OptionAImageUrl)) ||
-                (string.IsNullOrWhiteSpace(q.OptionB) && string.IsNullOrWhiteSpace(q.OptionBImageUrl)) ||
-                (string.IsNullOrWhiteSpace(q.OptionC) && string.IsNullOrWhiteSpace(q.OptionCImageUrl)) ||
-                string.IsNullOrWhiteSpace(q.CorrectOption) ||
-                // Option D is optional, but it can't be the correct answer if it's empty
-                (q.CorrectOption == "D" && string.IsNullOrWhiteSpace(q.OptionD) && string.IsNullOrWhiteSpace(q.OptionDImageUrl)));
-
-            if (incomplete)
-            {
-                throw new InvalidOperationException(Constants.Messages.QuizIncomplete);
+                throw new InvalidOperationException($"The quiz can't be published yet: {string.Join("; ", problems)}");
             }
 
             quiz.Status = Constants.QuizStatuses.Published;
@@ -834,6 +854,7 @@ namespace LearningBackendAPI.Services
             foreach (var quiz in page.Items)
             {
                 quiz.SubFolderPath = PathOf(paths, quiz.SubFolderId);
+                quiz.MissingForPublish = quiz.Status == Constants.QuizStatuses.Draft ? GetPublishProblems(quiz) : null;
             }
             await FillFolderTrailAsync(page.Items);
             return page;
@@ -847,6 +868,7 @@ namespace LearningBackendAPI.Services
                 throw new KeyNotFoundException(Constants.Messages.QuizNotFound);
             }
             quiz.SubFolderPath = PathOf(await _folderService.GetSubFolderPathsAsync(new[] { quiz.SubFolderId }), quiz.SubFolderId);
+            quiz.MissingForPublish = quiz.Status == Constants.QuizStatuses.Draft ? GetPublishProblems(quiz) : null;
             await FillFolderTrailAsync(new[] { quiz });
             return quiz;
         }
@@ -1409,12 +1431,17 @@ namespace LearningBackendAPI.Services
         }
 
         // A previousYear, syllabusWise, school or currentAffairs quiz must be filed in a folder (and sub folder, if the folder has any); other types can't have one
-        private async Task<FolderSelection> ValidateFolderForTypeAsync(string? quizType, string? folderId, string? subFolderId)
+        // required = false (create / update of a draft): no folder yet is fine - publish asks for it
+        private async Task<FolderSelection> ValidateFolderForTypeAsync(string? quizType, string? folderId, string? subFolderId, bool required = true)
         {
             if (Constants.QuizTypes.UsesFolders(quizType))
             {
                 if (string.IsNullOrWhiteSpace(folderId))
                 {
+                    if (!required && string.IsNullOrWhiteSpace(subFolderId))
+                    {
+                        return new FolderSelection();
+                    }
                     throw new InvalidOperationException($"Folder is required for a {quizType} quiz - pick one from GET /api/Folder");
                 }
                 return await _folderService.ValidateAsync(folderId, subFolderId);

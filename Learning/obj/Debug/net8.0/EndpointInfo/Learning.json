@@ -2660,6 +2660,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "CourseId": {
+                    "type": "string"
+                  },
                   "BatchId": {
                     "type": "string"
                   },
@@ -2719,6 +2722,9 @@
                 }
               },
               "encoding": {
+                "CourseId": {
+                  "style": "form"
+                },
                 "BatchId": {
                   "style": "form"
                 },
@@ -5342,6 +5348,10 @@
             "nullable": true
           },
           "subFolderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
             "type": "string",
             "nullable": true
           },

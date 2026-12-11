@@ -1660,6 +1660,11 @@
         "IsRequired": true
       },
       {
+        "Name": "CourseId",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
         "Name": "BatchId",
         "Type": "System.String",
         "IsRequired": false
