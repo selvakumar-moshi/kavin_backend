@@ -251,6 +251,28 @@
             }
         }
 
+        // What a syllabus material holds: a PDF (study), a link (video) or both (all)
+        public static class SyllabusTypes
+        {
+            public const string Study = "study";
+            public const string Video = "video";
+            public const string All = "all";
+
+            public const string InvalidMessage = "syllabusType must be video, study or all";
+
+            // Any case / spacing; null when it isn't one of the three
+            public static string? Normalize(string? value) => (value ?? "").Trim().ToLowerInvariant() switch
+            {
+                "study" => Study,
+                "video" => Video,
+                "all" => All,
+                _ => null
+            };
+
+            public static bool NeedsPdf(string type) => type == Study || type == All;
+            public static bool NeedsLink(string type) => type == Video || type == All;
+        }
+
         public static class MaterialAccess
         {
             public const string Paid = "Paid";

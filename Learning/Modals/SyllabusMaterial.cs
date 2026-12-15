@@ -50,6 +50,14 @@ namespace LearningBackendAPI.Models
         [BsonElement("pdfFileName")]
         public string PdfFileName { get; set; } = string.Empty;
 
+        // "study" (a PDF), "video" (a link) or "all" (both). Materials saved before this field existed are PDFs, so read as "study"
+        [BsonElement("syllabusType")]
+        public string SyllabusType { get; set; } = Utils.Constants.SyllabusTypes.Study;
+
+        // Video (or other) link, e.g. a YouTube URL. Required for "video" and "all"
+        [BsonElement("link")]
+        public string? Link { get; set; }
+
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 

@@ -37,14 +37,19 @@ namespace LearningBackendAPI.Services
             {
                 throw new InvalidOperationException("Folder is required");
             }
-            if (request.File == null || request.File.Length == 0)
+            var syllabusType = string.IsNullOrWhiteSpace(request.SyllabusType)
+                ? Constants.SyllabusTypes.Study
+                : Constants.SyllabusTypes.Normalize(request.SyllabusType) ?? throw new InvalidOperationException(Constants.SyllabusTypes.InvalidMessage);
+            var hasFile = request.File != null && request.File.Length > 0;
+            if (hasFile)
             {
-                throw new InvalidOperationException("PDF file is required");
+                ValidatePdf(request.File!);
             }
-            ValidatePdf(request.File);
+            var link = CleanLink(request.Link);
+            EnsureContent(syllabusType, hasFile, link);
 
             var folder = await _folderService.ValidateAsync(request.FolderId, request.SubFolderId);
-            var (name, url, key) = await UploadPdfAsync(request.File);
+            var (name, url, key) = hasFile ? await UploadPdfAsync(request.File!) : ("", "", "");
 
             var material = await _repository.CreateAsync(new SyllabusMaterial
             {
@@ -53,6 +58,8 @@ namespace LearningBackendAPI.Services
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 FolderId = folder.FolderId!,
                 SubFolderId = folder.SubFolderId,
+                SyllabusType = syllabusType,
+                Link = link,
                 PdfUrl = url,
                 PdfKey = key,
                 PdfFileName = name
@@ -104,6 +111,17 @@ namespace LearningBackendAPI.Services
                 materials = materials.Where(m => m.SubFolderId != null && subtree.Contains(m.SubFolderId)).ToList();
             }
 
+            // video = has a link (video, all); study = has a PDF (study, all); all / left out = everything
+            if (!string.IsNullOrWhiteSpace(request?.SyllabusType))
+            {
+                var type = Constants.SyllabusTypes.Normalize(request.SyllabusType)
+                    ?? throw new InvalidOperationException(Constants.SyllabusTypes.InvalidMessage);
+                if (type != Constants.SyllabusTypes.All)
+                {
+                    materials = materials.Where(m => m.SyllabusType == type || m.SyllabusType == Constants.SyllabusTypes.All).ToList();
+                }
+            }
+
             var filtered = TextSearchHelper.ApplyFilter(materials, request?.SearchTerm, null, SearchFields, DefaultSearchFields);
             var page = PagingHelper.ToPagedResult(filtered, request?.PageNumber ?? 1, request?.PageSize ?? 10);
             await FillDetailsAsync(page.Items);
@@ -137,11 +155,27 @@ namespace LearningBackendAPI.Services
                 material.SubFolderId = folder.SubFolderId;
             }
 
-            string? oldKey = null;
-            if (request.File != null && request.File.Length > 0)
+            if (request.SyllabusType != null)
             {
-                ValidatePdf(request.File);
-                var (name, url, key) = await UploadPdfAsync(request.File);
+                material.SyllabusType = Constants.SyllabusTypes.Normalize(request.SyllabusType)
+                    ?? throw new InvalidOperationException(Constants.SyllabusTypes.InvalidMessage);
+            }
+            if (request.Link != null)
+            {
+                material.Link = CleanLink(request.Link);
+            }
+            var hasNewFile = request.File != null && request.File.Length > 0;
+            if (hasNewFile)
+            {
+                ValidatePdf(request.File!);
+            }
+            // Checked on the result, before anything is uploaded or saved
+            EnsureContent(material.SyllabusType, hasNewFile || !string.IsNullOrWhiteSpace(material.PdfUrl), material.Link);
+
+            string? oldKey = null;
+            if (hasNewFile)
+            {
+                var (name, url, key) = await UploadPdfAsync(request.File!);
                 oldKey = material.PdfKey;
                 material.PdfFileName = name;
                 material.PdfUrl = url;
@@ -163,7 +197,8 @@ namespace LearningBackendAPI.Services
         public async Task DeleteAsync(string id)
         {
             var material = await _repository.GetByIdAsync(id) ?? throw new KeyNotFoundException("Syllabus material not found");
-            if (await _repository.DeleteAsync(id))
+            // A video material has no PDF to delete
+            if (await _repository.DeleteAsync(id) && !string.IsNullOrWhiteSpace(material.PdfKey))
             {
                 await _fileStorageService.DeleteAsync(material.PdfKey);
             }
@@ -201,6 +236,35 @@ namespace LearningBackendAPI.Services
             var name = Path.GetFileName(file.FileName);
             var (url, key) = await _fileStorageService.UploadPdfAsync(file, PdfFolder, $"{name}");
             return (name, url, key);
+        }
+
+        // "" / spaces = no link; otherwise an absolute http(s) URL
+        private static string? CleanLink(string? value)
+        {
+            var link = value?.Trim();
+            if (string.IsNullOrEmpty(link))
+            {
+                return null;
+            }
+            if (link.Length > 2000 || !Uri.TryCreate(link, UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new InvalidOperationException("link must be a valid http/https URL");
+            }
+            return link;
+        }
+
+        // study needs the PDF, video needs the link, all needs both
+        private static void EnsureContent(string syllabusType, bool hasPdf, string? link)
+        {
+            if (Constants.SyllabusTypes.NeedsPdf(syllabusType) && !hasPdf)
+            {
+                throw new InvalidOperationException($"PDF file is required for a {syllabusType} syllabus material");
+            }
+            if (Constants.SyllabusTypes.NeedsLink(syllabusType) && link == null)
+            {
+                throw new InvalidOperationException($"link is required for a {syllabusType} syllabus material");
+            }
         }
 
         private static void ValidatePdf(IFormFile file)

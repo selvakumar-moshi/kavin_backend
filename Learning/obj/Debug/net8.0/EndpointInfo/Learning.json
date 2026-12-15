@@ -3614,6 +3614,12 @@
                   "SubFolderId": {
                     "type": "string"
                   },
+                  "SyllabusType": {
+                    "type": "string"
+                  },
+                  "Link": {
+                    "type": "string"
+                  },
                   "File": {
                     "type": "string",
                     "format": "binary"
@@ -3637,6 +3643,12 @@
                   "style": "form"
                 },
                 "SubFolderId": {
+                  "style": "form"
+                },
+                "SyllabusType": {
+                  "style": "form"
+                },
+                "Link": {
                   "style": "form"
                 },
                 "File": {
@@ -3675,6 +3687,14 @@
           },
           {
             "name": "SubFolderId",
+            "in": "query",
+            "style": "form",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SyllabusType",
             "in": "query",
             "style": "form",
             "schema": {
@@ -3799,6 +3819,12 @@
                   "SubFolderId": {
                     "type": "string"
                   },
+                  "SyllabusType": {
+                    "type": "string"
+                  },
+                  "Link": {
+                    "type": "string"
+                  },
                   "File": {
                     "type": "string",
                     "format": "binary"
@@ -3822,6 +3848,12 @@
                   "style": "form"
                 },
                 "SubFolderId": {
+                  "style": "form"
+                },
+                "SyllabusType": {
+                  "style": "form"
+                },
+                "Link": {
                   "style": "form"
                 },
                 "File": {
@@ -5464,6 +5496,10 @@
             "nullable": true
           },
           "subFolderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "syllabusType": {
             "type": "string",
             "nullable": true
           },

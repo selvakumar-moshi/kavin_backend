@@ -2308,6 +2308,16 @@
         "IsRequired": false
       },
       {
+        "Name": "SyllabusType",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "Link",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
         "Name": "File",
         "Type": "Microsoft.AspNetCore.Http.IFormFile",
         "IsRequired": false
@@ -2335,6 +2345,11 @@
       },
       {
         "Name": "SubFolderId",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "SyllabusType",
         "Type": "System.String",
         "IsRequired": false
       },
@@ -2407,6 +2422,16 @@
       },
       {
         "Name": "SubFolderId",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "SyllabusType",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "Link",
         "Type": "System.String",
         "IsRequired": false
       },
