@@ -109,7 +109,8 @@ namespace LearningBackendAPI.Services
 
     public class ContentPushService : IContentPushService
     {
-        private const string Arrow = " → ";
+        // Separator between the levels of the path in the push body / notification description
+        private const string Arrow = "/";
 
         private readonly ICourseRepository _courseRepository;
         private readonly IBatchRepository _batchRepository;
