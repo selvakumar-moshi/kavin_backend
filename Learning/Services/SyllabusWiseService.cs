@@ -367,6 +367,33 @@ namespace LearningBackendAPI.Services
         public async Task<List<SyllabusWisePaymentDto>> GetPaymentsAsync(string? userId)
             => (await _repository.GetPaymentsAsync(userId)).Select(ToDto).ToList();
 
+        public async Task<SyllabusWisePaymentDto> UpdateRefundAsync(string id, RefundStatusRequest request, string? adminUserId)
+        {
+            var payment = await _repository.GetPaymentByIdAsync(id)
+                ?? throw new KeyNotFoundException("Payment not found");
+
+            var completed = RefundHelper.Apply(payment, request, adminUserId);
+            payment.UpdatedAt = DateTime.UtcNow;
+            await _repository.UpdatePaymentAsync(payment);
+
+            var dto = ToDto(payment);
+            dto.SendPush = completed && request?.SendPush != false;
+            dto.PushStatus = Constants.PushStatuses.None;
+            if (dto.SendPush == true)
+            {
+                (dto.PushStatus, dto.PushMessage) = await _pushNotifier.SendAsync(new[] { payment.UserId }, "Refund completed",
+                    $"Your excess payment of {RefundHelper.Rupees(payment.RefundedAmount ?? 0)} for this syllabus has been successfully refunded.",
+                    new Dictionary<string, string>
+                    {
+                        ["type"] = "refundCompleted",
+                        ["paymentId"] = payment.Id,
+                        ["planId"] = payment.PlanId,
+                        ["refundedAmount"] = (payment.RefundedAmount ?? 0).ToString("0.##")
+                    });
+            }
+            return dto;
+        }
+
         public async Task<(byte[] Content, string FileName)> ExportPaymentsAsync()
         {
             var payments = await _repository.GetPaymentsAsync();
@@ -514,6 +541,10 @@ namespace LearningBackendAPI.Services
             PaidAmount = payment.PaidAmount,
             PendingAmount = payment.PendingAmount,
             ExcessAmount = payment.ExcessAmount,
+            RefundStatus = payment.RefundStatus,
+            RefundedAmount = payment.RefundedAmount,
+            RefundReference = payment.RefundReference,
+            RefundedAt = payment.RefundedAt,
             PaymentState = payment.PaymentState,
             PaymentMessage = payment.PaymentMessage,
             Payments = payment.Payments.OrderBy(p => p.UploadedAt).ToList(),

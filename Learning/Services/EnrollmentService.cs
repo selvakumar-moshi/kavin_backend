@@ -59,6 +59,33 @@ namespace LearningBackendAPI.Services
             return enrollment;
         }
 
+        public async Task<Enrollment> UpdateRefundAsync(string id, RefundStatusRequest request, string? adminUserId)
+        {
+            var enrollment = await _enrollmentRepository.GetByIdAsync(id)
+                ?? throw new KeyNotFoundException("Enrollment not found");
+
+            var completed = RefundHelper.Apply(enrollment, request, adminUserId);
+            enrollment.UpdatedAt = DateTime.UtcNow;
+            await _enrollmentRepository.UpdateAsync(id, enrollment);
+
+            enrollment.SendPush = completed && request?.SendPush != false;
+            enrollment.PushStatus = Constants.PushStatuses.None;
+            if (enrollment.SendPush == true)
+            {
+                (enrollment.PushStatus, enrollment.PushMessage) = await _pushNotifier.SendAsync(new[] { enrollment.UserId }, "Refund completed",
+                    $"Your excess payment of {RefundHelper.Rupees(enrollment.RefundedAmount ?? 0)} for this course has been successfully refunded.",
+                    new Dictionary<string, string>
+                    {
+                        ["type"] = "refundCompleted",
+                        ["enrollmentId"] = enrollment.Id,
+                        ["courseId"] = enrollment.CourseId,
+                        ["batchId"] = enrollment.BatchId ?? "",
+                        ["refundedAmount"] = (enrollment.RefundedAmount ?? 0).ToString("0.##")
+                    });
+            }
+            return enrollment;
+        }
+
         public async Task<Enrollment> UpdateStatusAsync(string id, string status, string? paymentMethod, string? transactionReference, string adminUserId, string? paymentId = null, bool? sendPush = null)
         {
             if (!Constants.EnrollmentStatuses.All.Contains(status))

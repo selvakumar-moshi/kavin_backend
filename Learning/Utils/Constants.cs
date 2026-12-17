@@ -205,6 +205,27 @@
             public static readonly string[] All = { Pending, Verified, Dropped, Rejected };
         }
 
+        // Refund of an excess payment (batch or syllabus): None = nothing overpaid, Pending = overpaid and not refunded yet,
+        // Completed = the admin has refunded it
+        public static class RefundStatuses
+        {
+            public const string None = "None";
+            public const string Pending = "Pending";
+            public const string Completed = "Completed";
+
+            // The admin can set Pending or Completed; null for anything else
+            public static string? Normalize(string? value) => (value ?? "").Trim().ToLowerInvariant() switch
+            {
+                "pending" => Pending,
+                "completed" or "complete" or "refunded" => Completed,
+                _ => null
+            };
+
+            // Saved status if the admin set one, otherwise Pending while there is an excess, else None
+            public static string Effective(string? saved, decimal excessAmount) =>
+                saved ?? (excessAmount > 0 ? Pending : None);
+        }
+
         public static class PaymentStatuses
         {
             public const string Pending = "Pending";

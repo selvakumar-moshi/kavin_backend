@@ -47,7 +47,7 @@ namespace LearningBackendAPI.Models
 
     // A student's payment for a plan. One record per student and plan - sending it again updates it.
     [BsonIgnoreExtraElements]
-    public class SyllabusWisePayment
+    public class SyllabusWisePayment : LearningBackendAPI.Services.IRefundable
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
@@ -107,6 +107,26 @@ namespace LearningBackendAPI.Models
         // Paid more than the plan's fee (for the admin to see)
         [BsonIgnore]
         public decimal ExcessAmount => Math.Max(0, PaidAmount - Amount);
+
+        // Refund of ExcessAmount, set by the admin (PUT /api/SyllabusWise/payments/{id}/refund)
+        [BsonElement("refundStatus")]
+        public string? SavedRefundStatus { get; set; }
+
+        // None (nothing overpaid), Pending (overpaid, not refunded yet) or Completed
+        [BsonIgnore]
+        public string RefundStatus => LearningBackendAPI.Utils.Constants.RefundStatuses.Effective(SavedRefundStatus, ExcessAmount);
+
+        [BsonElement("refundedAmount")]
+        public decimal? RefundedAmount { get; set; }
+
+        [BsonElement("refundReference")]
+        public string? RefundReference { get; set; }
+
+        [BsonElement("refundedAt")]
+        public DateTime? RefundedAt { get; set; }
+
+        [BsonElement("refundedByAdminId")]
+        public string? RefundedByAdminId { get; set; }
 
         // For the mobile app: UnderReview, BalanceDue (rejected, balance left), RejectedFullyPaid (rejected, nothing left to pay) or Completed
         [BsonIgnore]

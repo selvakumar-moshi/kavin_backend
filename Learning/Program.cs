@@ -17,6 +17,9 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Secrets (AWS, MongoDB, admin, JWT) from the credentials file named by AWS:ProfilesLocation - see Config/CredentialsFile.cs
+builder.AddCredentialsFile();
+
 // Configure Services
 ConfigureServices(builder.Services, builder.Configuration);
 
@@ -130,11 +133,14 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<IContentPushService, ContentPushService>();
     services.AddHostedService<PushSchedulerService>();
 
-    // Configure AWS S3 (credentials loaded from appsettings.json)
+    // Configure AWS S3. Keys come from the credentials file (or environment variables); bucket and region from the file,
+    // then the "AWS" block in appsettings, then the older flat AWS_* keys
+    static string? FirstSet(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
     var awsAccessKey = configuration["AWS_ACCESS_KEY_ID"];
     var awsSecretKey = configuration["AWS_SECRET_ACCESS_KEY"];
-    var awsRegion = configuration["AWS_REGION"];
-    var awsBucketName = configuration["AWS_BUCKET_NAME"];
+    var awsRegion = FirstSet(configuration["AWS:S3:Region"], configuration["AWS:Region"], configuration["AWS_REGION"])
+        ?? throw new InvalidOperationException("AWS region is not configured (AWS:Region)");
+    var awsBucketName = FirstSet(configuration["AWS_BUCKET_NAME"], configuration["AWS:S3:BucketName"]);
 
     var s3Settings = new S3Settings { BucketName = awsBucketName ?? "", Region = awsRegion ?? "" };
     services.AddSingleton(Microsoft.Extensions.Options.Options.Create(s3Settings));

@@ -100,6 +100,13 @@ namespace LearningBackendAPI.Controllers
         public Task<IActionResult> UpdatePaymentStatus(string id, [FromBody] SyllabusWisePaymentStatusRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.UpdatePaymentStatusAsync(id, request, CurrentUserId), "Payment status updated successfully")));
 
+        /// <summary>Admin: refund status of the excess payment - { refundStatus: "Pending" | "Completed", refundReference?, sendPush? }. Completed needs
+        /// excessAmount above 0 and pushes the student "Your excess payment of ₹X for this syllabus has been successfully refunded." unless sendPush is false.</summary>
+        [HttpPut("payments/{id}/refund")]
+        [Authorize(Roles = Constants.Roles.Admin)]
+        public Task<IActionResult> UpdateRefundStatus(string id, [FromBody] RefundStatusRequest request) => HandleAsync(async () =>
+            Ok(_responseHelper.Success(await _service.UpdateRefundAsync(id, request, CurrentUserId), "Refund status updated successfully")));
+
         /// <summary>
         /// Admin: delete several syllabus plans in one call (body: { "ids": [...] }, up to 100). Each id is deleted on its own with the
         /// same rules as DELETE /{id}, so some can succeed while others fail - see "deleted" and "failed" in the response.

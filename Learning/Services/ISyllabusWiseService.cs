@@ -19,5 +19,7 @@ namespace LearningBackendAPI.Services
         /// <summary>Every payment as an Excel file with the student's details.</summary>
         Task<(byte[] Content, string FileName)> ExportPaymentsAsync();
         Task<SyllabusWisePaymentDto> UpdatePaymentStatusAsync(string id, SyllabusWisePaymentStatusRequest request, string? adminUserId = null);
+        /// <summary>Admin: refund status of the excess payment (Pending / Completed); Completed pushes the student unless sendPush is false.</summary>
+        Task<SyllabusWisePaymentDto> UpdateRefundAsync(string id, RefundStatusRequest request, string? adminUserId);
     }
 }

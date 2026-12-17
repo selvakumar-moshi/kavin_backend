@@ -57,6 +57,11 @@ namespace LearningBackendAPI.DTOs
         public decimal PaidAmount { get; set; }
         public decimal PendingAmount { get; set; }
         public decimal ExcessAmount { get; set; }
+        // Refund of the excess: None, Pending or Completed, and what was refunded when it was completed
+        public string RefundStatus { get; set; } = string.Empty;
+        public decimal? RefundedAmount { get; set; }
+        public string? RefundReference { get; set; }
+        public DateTime? RefundedAt { get; set; }
         // UnderReview, BalanceDue, RejectedFullyPaid or Completed, and the message to show the student for it
         public string PaymentState { get; set; } = string.Empty;
         public string PaymentMessage { get; set; } = string.Empty;

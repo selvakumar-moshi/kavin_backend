@@ -647,6 +647,27 @@
   },
   {
     "ContainingType": "LearningBackendAPI.Controllers.EnrollmentController",
+    "Method": "UpdateRefundStatus",
+    "RelativePath": "api/Enrollment/{id}/refund",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "id",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "request",
+        "Type": "LearningBackendAPI.DTOs.RefundStatusRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LearningBackendAPI.Controllers.EnrollmentController",
     "Method": "UpdateEnrollmentStatus",
     "RelativePath": "api/Enrollment/{id}/status",
     "HttpMethod": "PUT",
@@ -2695,6 +2716,27 @@
   },
   {
     "ContainingType": "LearningBackendAPI.Controllers.SyllabusWiseController",
+    "Method": "UpdateRefundStatus",
+    "RelativePath": "api/SyllabusWise/payments/{id}/refund",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "id",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "request",
+        "Type": "LearningBackendAPI.DTOs.RefundStatusRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LearningBackendAPI.Controllers.SyllabusWiseController",
     "Method": "UpdatePaymentStatus",
     "RelativePath": "api/SyllabusWise/payments/{id}/status",
     "HttpMethod": "PUT",
@@ -2990,7 +3032,7 @@
   },
   {
     "ContainingType": "Program\u002B\u003C\u003Ec",
-    "Method": "\u003C\u003CMain\u003E$\u003Eb__0_11",
+    "Method": "\u003C\u003CMain\u003E$\u003Eb__0_13",
     "RelativePath": "healthcheck",
     "HttpMethod": "GET",
     "IsController": false,

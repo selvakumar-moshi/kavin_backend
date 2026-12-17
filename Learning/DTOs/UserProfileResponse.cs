@@ -54,6 +54,13 @@ namespace LearningBackendAPI.DTOs
         // Uploaded so far (as the student reported it) and what is left; pendingAmount is 0 once verified
         public decimal PaidAmount { get; set; }
         public decimal PendingAmount { get; set; }
+        // Paid more than the batch amount (for the admin to refund or adjust); 0 when not overpaid
+        public decimal ExcessAmount { get; set; }
+        // Refund of the excess: None (nothing overpaid), Pending or Completed, and what was refunded when it was completed
+        public string RefundStatus { get; set; } = "";
+        public decimal? RefundedAmount { get; set; }
+        public string? RefundReference { get; set; }
+        public DateTime? RefundedAt { get; set; }
         // What to show the student: AwaitingPayment, UnderReview, BalanceDue, Completed or Dropped, and the message for it
         public string PaymentState { get; set; } = "";
         public string? PaymentMessage { get; set; }

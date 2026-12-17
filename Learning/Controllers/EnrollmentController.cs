@@ -115,6 +115,30 @@ namespace LearningBackendAPI.Controllers
         /// push the student unless sendPush is false; the response shows sendPush, pushStatus (None / Sent / PartiallyFailed / Failed)
         /// and pushMessage (why, when it didn't go out).
         /// </summary>
+        /// <summary>
+        /// Admin: refund status of the batch's excess payment - { refundStatus: "Pending" | "Completed", refundReference?, sendPush? }.
+        /// Completed needs excessAmount above 0, records refundedAmount / refundedAt, and pushes the student
+        /// "Your excess payment of ₹X for this course has been successfully refunded." unless sendPush is false. Pending undoes it (no push).
+        /// </summary>
+        [HttpPut("{id}/refund")]
+        [Authorize(Roles = Constants.Roles.Admin)]
+        public async Task<IActionResult> UpdateRefundStatus(string id, [FromBody] RefundStatusRequest request)
+        {
+            try
+            {
+                var enrollment = await _enrollmentService.UpdateRefundAsync(id, request, User.FindFirstValue(ClaimTypes.NameIdentifier));
+                return Ok(_responseHelper.Success(enrollment, "Refund status updated successfully"));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(_responseHelper.NotFound<object>(ex.Message));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(_responseHelper.BadRequest<object>(ex.Message));
+            }
+        }
+
         [HttpPut("{id}/status")]
         [Authorize(Roles = Constants.Roles.Admin)]
         public async Task<IActionResult> UpdateEnrollmentStatus(string id, [FromBody] UpdateEnrollmentStatusRequest request)

@@ -41,7 +41,7 @@ namespace LearningBackendAPI.Models
     }
 
     [BsonIgnoreExtraElements]
-    public class Enrollment
+    public class Enrollment : LearningBackendAPI.Services.IRefundable
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
@@ -131,6 +131,28 @@ namespace LearningBackendAPI.Models
         // Paid more than the course fee (for the admin to see)
         [BsonIgnore]
         public decimal ExcessAmount => Math.Max(0, PaidAmount - CourseAmount);
+
+        // Refund of ExcessAmount, set by the admin (PUT /api/Enrollment/{id}/refund). Read RefundStatus; the saved value is internal
+        [BsonElement("refundStatus")]
+        [JsonIgnore]
+        public string? SavedRefundStatus { get; set; }
+
+        // None (nothing overpaid), Pending (overpaid, not refunded yet) or Completed
+        [BsonIgnore]
+        public string RefundStatus => LearningBackendAPI.Utils.Constants.RefundStatuses.Effective(SavedRefundStatus, ExcessAmount);
+
+        // What was refunded and when (set when the refund is marked Completed)
+        [BsonElement("refundedAmount")]
+        public decimal? RefundedAmount { get; set; }
+
+        [BsonElement("refundReference")]
+        public string? RefundReference { get; set; }
+
+        [BsonElement("refundedAt")]
+        public DateTime? RefundedAt { get; set; }
+
+        [BsonElement("refundedByAdminId")]
+        public string? RefundedByAdminId { get; set; }
 
         // Only filled in the response of PUT /api/Enrollment/{id}/status (not stored): whether the admin's request asked for a push
         // (sendPush, true unless sent as false), and how it went - None (no push: skipped, or this status has none), Sent,
