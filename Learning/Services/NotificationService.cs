@@ -834,8 +834,15 @@ namespace LearningBackendAPI.Services
                 notifications = notifications.Where(n => Constants.NotificationTypes.Normalize(n.NotificationType) == type).ToList();
             }
 
-            // Newest first: by its start date (pushStartDate / startDate), or by when it was created if it has none
-            notifications = notifications.OrderByDescending(n => n.PushStartDate ?? n.StartDate ?? n.CreatedAt).ToList();
+            // Job Notifications: newest first. Every other type: oldest first, so a new one comes last.
+            // In a list with several types, the job notifications are only reordered among their own positions
+            notifications = notifications
+                .OrderBy(n => n.CreatedAt)
+                .ThenBy(n => n.Id, StringComparer.Ordinal)
+                .ToList();
+            static bool IsJob(Notification n) => Constants.NotificationTypes.Normalize(n.NotificationType) == Constants.NotificationTypes.Job;
+            var newestJobsFirst = new Queue<Notification>(notifications.Where(IsJob).Reverse());
+            notifications = notifications.Select(n => IsJob(n) ? newestJobsFirst.Dequeue() : n).ToList();
 
             var filtered = TextSearchHelper.ApplyFilter(notifications, searchTerm, globalFilter, SearchFields, DefaultSearchFields);
             var page = PagingHelper.ToPagedResult(filtered, pageNumber, pageSize);

@@ -19,7 +19,8 @@ namespace LearningBackendAPI.Repositories
 
         public async Task<List<Course>> GetAllAsync()
         {
-            return await _courses.Find(_ => true).ToListAsync();
+            // Newest first: _id (an ObjectId) grows with creation time, and every course has one
+            return await _courses.Find(_ => true).SortByDescending(c => c.Id).ToListAsync();
         }
 
         public async Task<long> CountAsync()

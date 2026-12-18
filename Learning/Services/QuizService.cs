@@ -847,7 +847,7 @@ namespace LearningBackendAPI.Services
         public async Task<PagedResult<Quiz>> GetAllQuizzesForAdminAsync(string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize, QuizClassification? classification = null)
         {
             await ExpandSubFolderAsync(classification);
-            var quizzes = FilterByClassification(await _quizRepository.GetAllAsync(), classification);
+            var quizzes = NewestDailyFirst(FilterByClassification(await _quizRepository.GetAllAsync(), classification));
             var filtered = TextSearchHelper.ApplyFilter(quizzes, searchTerm, globalFilter, QuizSearchFields, DefaultQuizSearchFields);
             var page = PagingHelper.ToPagedResult(filtered, pageNumber, pageSize);
             var paths = await _folderService.GetSubFolderPathsAsync(page.Items.Select(q => q.SubFolderId));
@@ -911,7 +911,7 @@ namespace LearningBackendAPI.Services
                 .Where(q => CanAccess(q, verifiedEnrollments, syllabusAccess))
                 .ToList();
             await ExpandSubFolderAsync(classification);
-            published = FilterByClassification(published, classification);
+            published = NewestDailyFirst(FilterByClassification(published, classification));
 
             var filtered = TextSearchHelper.ApplyFilter(published, searchTerm, globalFilter, QuizSearchFields, DefaultQuizSearchFields);
             var myAttempts = await _quizAttemptRepository.GetAttemptKeysByUserAsync(userId);
@@ -1331,6 +1331,18 @@ namespace LearningBackendAPI.Services
         }
 
         // Optional quizType / quizToView / folder filters (only the ones that are passed are applied)
+        // Daily quizzes: newest first. Every other quiz type keeps its order and its place in the list - in a mixed list
+        // the daily quizzes are only reordered among the positions daily quizzes already hold
+        private static List<Quiz> NewestDailyFirst(List<Quiz> quizzes)
+        {
+            static bool IsDaily(Quiz q) => string.Equals(q.QuizType, Constants.QuizTypes.Daily, StringComparison.OrdinalIgnoreCase);
+
+            var newestFirst = new Queue<Quiz>(quizzes.Where(IsDaily)
+                .OrderByDescending(q => q.CreatedAt)
+                .ThenByDescending(q => q.Id, StringComparer.Ordinal));
+            return quizzes.Select(q => IsDaily(q) ? newestFirst.Dequeue() : q).ToList();
+        }
+
         private static List<Quiz> FilterByClassification(List<Quiz> quizzes, QuizClassification? filter)
         {
             if (filter == null || filter.IsEmpty)

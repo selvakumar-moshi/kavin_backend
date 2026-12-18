@@ -194,3 +194,11 @@ C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-dev\Learning.run
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-dev\Learning.runtimeconfig.dev.json
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-dev\Learning.dll
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-dev\Learning.pdb
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-order\appsettings.Development.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-order\appsettings.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-order\Learning.exe
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-order\Learning.deps.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-order\Learning.runtimeconfig.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-order\Learning.runtimeconfig.dev.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-order\Learning.dll
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\build-order\Learning.pdb

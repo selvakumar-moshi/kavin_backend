@@ -16,7 +16,8 @@ namespace LearningBackendAPI.Repositories
         }
 
         public async Task<List<SyllabusWisePlan>> GetPlansAsync()
-            => await _plans.Find(_ => true).SortBy(p => p.Id).ToListAsync();
+            // Newest first: _id (an ObjectId) grows with creation time
+            => await _plans.Find(_ => true).SortByDescending(p => p.Id).ToListAsync();
 
         public async Task<SyllabusWisePlan?> GetPlanByIdAsync(string id)
             => await _plans.Find(p => p.Id == id).FirstOrDefaultAsync();
