@@ -67,6 +67,20 @@ namespace LearningBackendAPI.Services
             Extra = new() { ["fileName"] = m.PdfFileName }
         };
 
+        // Book Stall: every student can see every book, so every student gets the push
+        public static ContentPushTarget For(Models.BookStallBook b) => new()
+        {
+            ContentType = Constants.ContentTypes.BookStall,
+            Label = "Book",
+            ContentId = b.Id,
+            Title = b.Title,
+            ModuleName = b.ModuleName,
+            FolderId = b.FolderId,
+            SubFolderId = b.SubFolderId,
+            OpenToAll = true,
+            Extra = new() { ["bookStallType"] = b.BookStallType, ["amount"] = b.Amount.ToString("0.##") }
+        };
+
         // A quiz can have a course / batch, a folder / sub folder, or both - the path shows whichever it has
         public static ContentPushTarget For(Models.Quiz q) => new()
         {

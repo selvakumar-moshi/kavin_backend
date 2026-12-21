@@ -176,8 +176,9 @@
             public const string QuestionPaper = "questionPaper";
             public const string SyllabusMaterial = "syllabusMaterial";
             public const string Quiz = "quiz";
+            public const string BookStall = "bookStall";
 
-            public static readonly string[] All = { StudyMaterial, VideoMaterial, QuestionPaper, SyllabusMaterial, Quiz };
+            public static readonly string[] All = { StudyMaterial, VideoMaterial, QuestionPaper, SyllabusMaterial, Quiz, BookStall };
 
             // Case-insensitive; null when it isn't one of them
             public static string? Normalize(string? value)
@@ -203,6 +204,66 @@
             public const string Rejected = "Rejected";
 
             public static readonly string[] All = { Pending, Verified, Dropped, Rejected };
+        }
+
+        // Book Stall: Free (anyone can read the file), Paid (file opens after the admin verifies the payment),
+        // Sale (a printed book: paid, then processed and couriered by the admin)
+        public static class BookStallTypes
+        {
+            public const string Free = "Free";
+            public const string Paid = "Paid";
+            public const string Sale = "Sale";
+
+            public static readonly string[] All = { Free, Paid, Sale };
+            public const string InvalidMessage = "bookStallType must be Free, Paid or Sale";
+
+            // Any case; null when it isn't one of the three
+            public static string? Normalize(string? value)
+                => All.FirstOrDefault(t => string.Equals(t, value?.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        // A student's order for a Paid or Sale book. Paid: Pending -> Verified / Rejected, or Cancelled.
+        // Sale: Pending -> Verified -> Processing -> Packed -> Shipped (needs courier details) -> Delivered; Rejected or Cancelled
+        // before it ships. The stored value is the short code; Label gives the text to show (statusLabel in responses).
+        public static class BookOrderStatuses
+        {
+            public const string Pending = "Pending";
+            public const string Verified = "Verified";
+            public const string Rejected = "Rejected";
+            public const string Processing = "Processing";
+            public const string Packed = "Packed";
+            public const string Shipped = "Shipped";
+            public const string Delivered = "Delivered";
+            public const string Cancelled = "Cancelled";
+
+            public static readonly string[] All = { Pending, Verified, Rejected, Processing, Packed, Shipped, Delivered, Cancelled };
+            public static readonly string[] ForPaid = { Pending, Verified, Rejected, Cancelled };
+
+            // Statuses that mean the payment was accepted: the book's file opens for the student
+            public static readonly string[] Unlocked = { Verified, Processing, Packed, Shipped, Delivered };
+            // A Sale order still in progress (the student can't place another order for the same book)
+            public static readonly string[] Open = { Pending, Verified, Processing, Packed, Shipped };
+            // Finished without a sale: the student may pay again (the same order is reused)
+            public static readonly string[] Closed = { Rejected, Cancelled };
+
+            public static string? Normalize(string? value)
+            {
+                var text = value?.Trim();
+                // The labels are accepted too, e.g. "Payment Approved"
+                return All.FirstOrDefault(s => string.Equals(s, text, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Label(s), text, StringComparison.OrdinalIgnoreCase));
+            }
+
+            public static string Label(string status) => status switch
+            {
+                Pending => "Pending Payment Verification",
+                Verified => "Payment Approved",
+                Rejected => "Payment Rejected",
+                _ => status
+            };
+
+            // Order of the Sale steps; Rejected / Cancelled are outside it
+            public static int Step(string status) => Array.IndexOf(new[] { Pending, Verified, Processing, Packed, Shipped, Delivered }, status);
         }
 
         // Refund of an excess payment (batch or syllabus): None = nothing overpaid, Pending = overpaid and not refunded yet,

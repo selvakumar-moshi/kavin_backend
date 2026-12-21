@@ -101,6 +101,7 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     users.Indexes.CreateOne(new CreateIndexModel<User>(
         Builders<User>.IndexKeys.Ascending(u => u.ApplicationNo),
         new CreateIndexOptions { Unique = true, Sparse = true }));
+    BookStallRepository.EnsureIndexes(database);
 
     // Register Repositories
     services.AddScoped<IUserRepository, UserRepository>();
@@ -118,6 +119,7 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<IQuizStructureRepository, QuizStructureRepository>();
     services.AddScoped<ISyllabusWiseRepository, SyllabusWiseRepository>();
     services.AddScoped<ISyllabusMaterialRepository, SyllabusMaterialRepository>();
+    services.AddScoped<IBookStallRepository, BookStallRepository>();
     services.AddScoped<IDeviceTokenRepository, DeviceTokenRepository>();
     services.AddScoped<IContentViewRepository, ContentViewRepository>();
     services.AddScoped<IContentViewService, ContentViewService>();
@@ -166,6 +168,7 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<IQuizService, QuizService>();
     services.AddScoped<IFolderService, FolderService>();
     services.AddScoped<ISyllabusWiseService, SyllabusWiseService>();
+    services.AddScoped<IBookStallService, BookStallService>();
     services.AddScoped<ISyllabusMaterialService, SyllabusMaterialService>();
     services.AddScoped<IExcelExportService, ExcelExportService>();
     services.AddScoped<IDashboardService, DashboardService>();

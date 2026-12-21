@@ -30,6 +30,7 @@ namespace LearningBackendAPI.Services
         private readonly IQuestionPaperRepository _questionPaperRepository;
         private readonly ISyllabusMaterialRepository _syllabusMaterialRepository;
         private readonly IQuizRepository _quizRepository;
+        private readonly IBookStallRepository _bookStallRepository;
         private readonly ILogger<ContentViewService> _logger;
         private readonly int _windowDays;
 
@@ -40,6 +41,7 @@ namespace LearningBackendAPI.Services
             IQuestionPaperRepository questionPaperRepository,
             ISyllabusMaterialRepository syllabusMaterialRepository,
             IQuizRepository quizRepository,
+            IBookStallRepository bookStallRepository,
             IConfiguration configuration,
             ILogger<ContentViewService> logger)
         {
@@ -49,6 +51,7 @@ namespace LearningBackendAPI.Services
             _questionPaperRepository = questionPaperRepository;
             _syllabusMaterialRepository = syllabusMaterialRepository;
             _quizRepository = quizRepository;
+            _bookStallRepository = bookStallRepository;
             _logger = logger;
             _windowDays = configuration.GetValue("NewContent:WindowDays", DefaultWindowDays);
         }
@@ -102,6 +105,7 @@ namespace LearningBackendAPI.Services
             Constants.ContentTypes.QuestionPaper => await _questionPaperRepository.GetByIdAsync(id) != null,
             Constants.ContentTypes.SyllabusMaterial => await _syllabusMaterialRepository.GetByIdAsync(id) != null,
             Constants.ContentTypes.Quiz => await _quizRepository.GetByIdAsync(id) != null,
+            Constants.ContentTypes.BookStall => await _bookStallRepository.GetBookByIdAsync(id) != null,
             _ => false
         };
     }

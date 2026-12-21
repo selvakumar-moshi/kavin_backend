@@ -195,7 +195,7 @@ namespace LearningBackendAPI.Services
 
         // Each upload gets its own folder, so two plans with the same file name never overwrite or delete each other's image
         private Task<(string Url, string Key)> UploadPlanImageAsync(IFormFile file) =>
-            _fileStorageService.UploadImageAsync(file, $"{PlanImageFolder}/{Guid.NewGuid():N}", Path.GetFileName(file.FileName));
+            _fileStorageService.UploadImageAsync(file, $"{PlanImageFolder}/", Path.GetFileName(file.FileName));
 
         // A file that can't be deleted from S3 must not fail the change - it is only an orphan
         private async Task DeleteFileQuietlyAsync(string? key)

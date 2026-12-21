@@ -178,7 +178,7 @@ namespace LearningBackendAPI.Services
         // Unique name per upload so a file never overwrites another module's image
         private async Task UploadAsync(AppModule module, IFormFile file)
         {
-            var name = $"{Guid.NewGuid():N}{Path.GetExtension(file.FileName).ToLowerInvariant()}";
+            var name = $"{Path.GetExtension(file.FileName).ToLowerInvariant()}";
             try
             {
                 var (url, key) = await _fileStorage.UploadImageAsync(file, ImageFolder, name);

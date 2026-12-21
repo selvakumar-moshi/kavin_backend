@@ -532,6 +532,652 @@
         }
       }
     },
+    "/api/BookStall": {
+      "post": {
+        "tags": [
+          "BookStall"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "Title": {
+                    "type": "string"
+                  },
+                  "Description": {
+                    "type": "string"
+                  },
+                  "BookStallType": {
+                    "type": "string"
+                  },
+                  "Amount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "FolderId": {
+                    "type": "string"
+                  },
+                  "SubFolderId": {
+                    "type": "string"
+                  },
+                  "Image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveImage": {
+                    "type": "boolean"
+                  },
+                  "File": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveFile": {
+                    "type": "boolean"
+                  },
+                  "SampleFrontImage": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveSampleFrontImage": {
+                    "type": "boolean"
+                  },
+                  "InsideBookImage": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  },
+                  "RemoveInsideBookImages": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "RemoveAllInsideBookImages": {
+                    "type": "boolean"
+                  },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "encoding": {
+                "Title": {
+                  "style": "form"
+                },
+                "Description": {
+                  "style": "form"
+                },
+                "BookStallType": {
+                  "style": "form"
+                },
+                "Amount": {
+                  "style": "form"
+                },
+                "FolderId": {
+                  "style": "form"
+                },
+                "SubFolderId": {
+                  "style": "form"
+                },
+                "Image": {
+                  "style": "form"
+                },
+                "RemoveImage": {
+                  "style": "form"
+                },
+                "File": {
+                  "style": "form"
+                },
+                "RemoveFile": {
+                  "style": "form"
+                },
+                "SampleFrontImage": {
+                  "style": "form"
+                },
+                "RemoveSampleFrontImage": {
+                  "style": "form"
+                },
+                "InsideBookImage": {
+                  "style": "form"
+                },
+                "RemoveInsideBookImages": {
+                  "style": "form"
+                },
+                "RemoveAllInsideBookImages": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "BookStall"
+        ],
+        "parameters": [
+          {
+            "name": "SearchTerm",
+            "in": "query",
+            "style": "form",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "BookStallType",
+            "in": "query",
+            "style": "form",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "FolderId",
+            "in": "query",
+            "style": "form",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "SubFolderId",
+            "in": "query",
+            "style": "form",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "PageNumber",
+            "in": "query",
+            "style": "form",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "style": "form",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/BookStall/{id}": {
+      "put": {
+        "tags": [
+          "BookStall"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "Title": {
+                    "type": "string"
+                  },
+                  "Description": {
+                    "type": "string"
+                  },
+                  "BookStallType": {
+                    "type": "string"
+                  },
+                  "Amount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "FolderId": {
+                    "type": "string"
+                  },
+                  "SubFolderId": {
+                    "type": "string"
+                  },
+                  "Image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveImage": {
+                    "type": "boolean"
+                  },
+                  "File": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveFile": {
+                    "type": "boolean"
+                  },
+                  "SampleFrontImage": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "RemoveSampleFrontImage": {
+                    "type": "boolean"
+                  },
+                  "InsideBookImage": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  },
+                  "RemoveInsideBookImages": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "RemoveAllInsideBookImages": {
+                    "type": "boolean"
+                  },
+                  "ModuleName": {
+                    "type": "string"
+                  },
+                  "SendPush": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "encoding": {
+                "Title": {
+                  "style": "form"
+                },
+                "Description": {
+                  "style": "form"
+                },
+                "BookStallType": {
+                  "style": "form"
+                },
+                "Amount": {
+                  "style": "form"
+                },
+                "FolderId": {
+                  "style": "form"
+                },
+                "SubFolderId": {
+                  "style": "form"
+                },
+                "Image": {
+                  "style": "form"
+                },
+                "RemoveImage": {
+                  "style": "form"
+                },
+                "File": {
+                  "style": "form"
+                },
+                "RemoveFile": {
+                  "style": "form"
+                },
+                "SampleFrontImage": {
+                  "style": "form"
+                },
+                "RemoveSampleFrontImage": {
+                  "style": "form"
+                },
+                "InsideBookImage": {
+                  "style": "form"
+                },
+                "RemoveInsideBookImages": {
+                  "style": "form"
+                },
+                "RemoveAllInsideBookImages": {
+                  "style": "form"
+                },
+                "ModuleName": {
+                  "style": "form"
+                },
+                "SendPush": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "BookStall"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "BookStall"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/BookStall/search": {
+      "post": {
+        "tags": [
+          "BookStall"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallSearchRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallSearchRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/BookStall/orders/me": {
+      "get": {
+        "tags": [
+          "BookStall"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/BookStall/orders/search": {
+      "post": {
+        "tags": [
+          "BookStall"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallOrderSearchRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallOrderSearchRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallOrderSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/BookStall/orders/{orderId}": {
+      "get": {
+        "tags": [
+          "BookStall"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/BookStall/orders/{orderId}/status": {
+      "put": {
+        "tags": [
+          "BookStall"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallOrderStatusRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallOrderStatusRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookStallOrderStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/BookStall/orders/{orderId}/delivered": {
+      "put": {
+        "tags": [
+          "BookStall"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/api/BookStall/{id}/order": {
+      "post": {
+        "tags": [
+          "BookStall"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "File": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "TransactionReference": {
+                    "type": "string"
+                  },
+                  "Amount": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "TransactionDate": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "PaymentMethod": {
+                    "type": "string"
+                  },
+                  "DeliveryName": {
+                    "type": "string"
+                  },
+                  "DeliveryPhone": {
+                    "type": "string"
+                  },
+                  "DeliveryAddress": {
+                    "type": "string"
+                  },
+                  "DeliveryPincode": {
+                    "type": "string"
+                  }
+                }
+              },
+              "encoding": {
+                "File": {
+                  "style": "form"
+                },
+                "TransactionReference": {
+                  "style": "form"
+                },
+                "Amount": {
+                  "style": "form"
+                },
+                "TransactionDate": {
+                  "style": "form"
+                },
+                "PaymentMethod": {
+                  "style": "form"
+                },
+                "DeliveryName": {
+                  "style": "form"
+                },
+                "DeliveryPhone": {
+                  "style": "form"
+                },
+                "DeliveryAddress": {
+                  "style": "form"
+                },
+                "DeliveryPincode": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
     "/api/ContentView/mark-read": {
       "post": {
         "tags": [
@@ -4962,6 +5608,100 @@
         },
         "additionalProperties": false
       },
+      "BookStallOrderSearchRequest": {
+        "type": "object",
+        "properties": {
+          "searchTerm": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookStallType": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookId": {
+            "type": "string",
+            "nullable": true
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true
+          },
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BookStallOrderStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "courierLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "courierNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "sendPush": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BookStallSearchRequest": {
+        "type": "object",
+        "properties": {
+          "searchTerm": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookStallType": {
+            "type": "string",
+            "nullable": true
+          },
+          "folderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "subFolderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "BulkDeleteRequest": {
         "type": "object",
         "properties": {
@@ -5558,6 +6298,14 @@
             "nullable": true
           },
           "district": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "pincode": {
             "type": "string",
             "nullable": true
           },

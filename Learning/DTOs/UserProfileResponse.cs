@@ -13,6 +13,8 @@ namespace LearningBackendAPI.DTOs
         public string Email { get; set; } = null!;
         public string PhoneNumber { get; set; } = null!;
         public string? District { get; set; }
+        public string? Address { get; set; }
+        public string? Pincode { get; set; }
         public string Role { get; set; } = null!;
         public string ProfileImage { get; set; } = "";
         public DateTime CreatedAt { get; set; }

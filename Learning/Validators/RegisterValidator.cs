@@ -28,6 +28,15 @@ namespace LearningBackendAPI.Validators
                 .NotEmpty().WithMessage("District is required")
                 .MaximumLength(50).WithMessage("District must not exceed 50 characters");
 
+            // Optional - older app versions don't send them; checked only when filled in
+            RuleFor(x => x.Address)
+                .MaximumLength(250).WithMessage("Address must not exceed 250 characters")
+                .When(x => !string.IsNullOrWhiteSpace(x.Address));
+
+            RuleFor(x => x.Pincode)
+                .Matches(@"^\s*[1-9][0-9]{5}\s*$").WithMessage("Pincode must be 6 digits")
+                .When(x => !string.IsNullOrWhiteSpace(x.Pincode));
+
             RuleFor(x => x.Password)
                 .NotEmpty().WithMessage("Password is required")
                 .MinimumLength(6).WithMessage("Password must be at least 6 characters")

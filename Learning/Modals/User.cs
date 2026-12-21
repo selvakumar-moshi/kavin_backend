@@ -28,6 +28,13 @@ namespace LearningBackendAPI.Models
         [BsonElement("district")]
         public string? District { get; set; }
 
+        // Postal address (where a bought book is couriered) and its 6-digit pincode. Optional at registration
+        [BsonElement("address")]
+        public string? Address { get; set; }
+
+        [BsonElement("pincode")]
+        public string? Pincode { get; set; }
+
         [BsonElement("passwordHash")]
         public string PasswordHash { get; set; } = null!;
 

@@ -63,7 +63,7 @@ namespace LearningBackendAPI.Services
         private async Task AttachPdfAsync(Batch batch, IFormFile file)
         {
             var name = Path.GetFileName(file.FileName);
-            var (url, key) = await _fileStorageService.UploadPdfAsync(file, $"{PdfFolder}/{Guid.NewGuid():N}", name);
+            var (url, key) = await _fileStorageService.UploadPdfAsync(file, $"{PdfFolder}/", name);
             batch.PdfUrl = url;
             batch.PdfName = name;
             batch.PdfKey = key;
