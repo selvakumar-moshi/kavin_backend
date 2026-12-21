@@ -20,8 +20,12 @@ namespace LearningBackendAPI.DTOs
         // On PUT, leaving it out (or null) keeps the saved list; [] clears it
         public List<PassedCountDto>? TotalPassed { get; set; }
 
-        // Response only - ignored when sent. bannerUrl is set with POST /api/AppSettings/banner; the counts are calculated on every GET
-        public string? BannerUrl { get; set; }
+        // The home-screen banners, in order ([] when there are none). Images are added with POST /api/AppSettings/banner.
+        // On POST / PUT: leave it out (or null) to keep the saved banners; send the saved URLs to keep, in the order to show them -
+        // a saved banner left out is removed ([] removes them all). Only saved URLs are accepted.
+        public List<string>? BannerUrl { get; set; }
+
+        // Response only - calculated on every GET
         // Registered students (role User)
         public long? TotalStudents { get; set; }
         // Questions in published School Book, Current Affairs and Previous Year quizzes

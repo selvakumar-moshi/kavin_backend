@@ -53,27 +53,32 @@ namespace LearningBackendAPI.Controllers
         }
 
         /// <summary>
-        /// Admin: upload the home-screen banner (multipart/form-data, field "image": JPG, PNG or WEBP, max 5 MB). Replaces the
-        /// current banner; the response's bannerUrl is what the mobile app shows. Returns 404 if the settings were never created.
+        /// Admin: add home-screen banners (multipart/form-data: "image" and / or repeated "images" - JPG, PNG or WEBP, max 5 MB each).
+        /// They are added after the saved ones, 10 banners at most in all; the response's bannerUrl is the list the mobile app shows.
+        /// Returns 404 if the settings were never created.
         /// </summary>
         [HttpPost("banner")]
         [Authorize(Roles = Constants.Roles.Admin)]
         [Consumes("multipart/form-data")]
+        [RequestSizeLimit(60 * 1024 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 60 * 1024 * 1024)]
         public Task<IActionResult> UploadBanner([FromForm] AppBannerRequest request)
         {
+            var files = new List<IFormFile?> { request?.Image };
+            files.AddRange(request?.Images ?? new List<IFormFile>());
             return HandleAsync(async () =>
-                Ok(_responseHelper.Success(await _service.UploadBannerAsync(request?.Image), "Banner uploaded successfully")));
+                Ok(_responseHelper.Success(await _service.UploadBannerAsync(files), "Banner uploaded successfully")));
         }
 
         /// <summary>
-        /// Admin: remove the banner (bannerUrl becomes "").
+        /// Admin: remove a banner - ?url= one of the bannerUrl values. Without url, every banner is removed.
         /// </summary>
         [HttpDelete("banner")]
         [Authorize(Roles = Constants.Roles.Admin)]
-        public Task<IActionResult> RemoveBanner()
+        public Task<IActionResult> RemoveBanner([FromQuery] string? url)
         {
             return HandleAsync(async () =>
-                Ok(_responseHelper.Success(await _service.RemoveBannerAsync(), "Banner removed successfully")));
+                Ok(_responseHelper.Success(await _service.RemoveBannerAsync(url), "Banner removed successfully")));
         }
     }
 }

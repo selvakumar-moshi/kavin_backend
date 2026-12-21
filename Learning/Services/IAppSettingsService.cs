@@ -7,7 +7,7 @@ namespace LearningBackendAPI.Services
         Task<AppSettingsDto> GetAsync();
         Task<AppSettingsDto> CreateAsync(AppSettingsDto request);
         Task<AppSettingsDto> UpdateAsync(AppSettingsDto request);
-        Task<AppSettingsDto> UploadBannerAsync(IFormFile? file);
-        Task<AppSettingsDto> RemoveBannerAsync();
+        Task<AppSettingsDto> UploadBannerAsync(IEnumerable<IFormFile?> files);
+        Task<AppSettingsDto> RemoveBannerAsync(string? url = null);
     }
 }

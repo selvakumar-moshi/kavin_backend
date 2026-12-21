@@ -91,6 +91,7 @@ namespace LearningBackendAPI.Services
 
             var folderId = await ResolveFolderIdAsync(request.FolderId);
             ValidatePlanImage(request.Image);
+            ValidatePlanFile(request.File);
             var newPlan = new SyllabusWisePlan
             {
                 Title = request.Title.Trim(),
@@ -102,6 +103,18 @@ namespace LearningBackendAPI.Services
             {
                 (newPlan.ImageUrl, newPlan.ImageKey) = await UploadPlanImageAsync(request.Image);
             }
+            if (request.File is { Length: > 0 })
+            {
+                try
+                {
+                    (newPlan.FileUrl, newPlan.FileKey, newPlan.FileName) = await UploadPlanFileAsync(request.File);
+                }
+                catch
+                {
+                    await DeleteFileQuietlyAsync(newPlan.ImageKey);
+                    throw;
+                }
+            }
 
             SyllabusWisePlan plan;
             try
@@ -111,6 +124,7 @@ namespace LearningBackendAPI.Services
             catch
             {
                 await DeleteFileQuietlyAsync(newPlan.ImageKey);
+                await DeleteFileQuietlyAsync(newPlan.FileKey);
                 throw;
             }
             await FillFolderNameAsync(plan);
@@ -148,6 +162,7 @@ namespace LearningBackendAPI.Services
             }
 
             ValidatePlanImage(request.Image);
+            ValidatePlanFile(request.File);
             var oldImageKey = plan.ImageKey;
             var imageChanged = false;
             if (request.Image != null)
@@ -162,18 +177,43 @@ namespace LearningBackendAPI.Services
                 imageChanged = true;
             }
 
+            // The PDF: a new one replaces the saved one; removeFile takes it away
+            var oldFileKey = plan.FileKey;
+            var fileChanged = false;
+            var fileUploaded = false;
+            if (request.File is { Length: > 0 })
+            {
+                try
+                {
+                    (plan.FileUrl, plan.FileKey, plan.FileName) = await UploadPlanFileAsync(request.File);
+                }
+                catch
+                {
+                    if (request.Image != null) await DeleteFileQuietlyAsync(plan.ImageKey);
+                    throw;
+                }
+                fileChanged = fileUploaded = true;
+            }
+            else if (request.RemoveFile == true && plan.FileKey != null)
+            {
+                (plan.FileUrl, plan.FileKey, plan.FileName) = (null, null, null);
+                fileChanged = true;
+            }
+
             try
             {
                 await _repository.UpdatePlanAsync(plan);
             }
             catch
             {
-                // Keep the old image; drop the one just uploaded
+                // Keep the old files; drop the ones just uploaded
                 if (request.Image != null) await DeleteFileQuietlyAsync(plan.ImageKey);
+                if (fileUploaded) await DeleteFileQuietlyAsync(plan.FileKey);
                 throw;
             }
-            // The old file goes only once the plan no longer points at it
+            // The old files go only once the plan no longer points at them
             if (imageChanged) await DeleteFileQuietlyAsync(oldImageKey);
+            if (fileChanged) await DeleteFileQuietlyAsync(oldFileKey);
             await FillFolderNameAsync(plan);
             return plan;
         }
@@ -193,9 +233,38 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException("Image size must not exceed 5 MB");
         }
 
-        // Each upload gets its own folder, so two plans with the same file name never overwrite or delete each other's image
+        // Straight under coaching/SyllabusWise (the storage service adds the one "/"), with a short unique suffix so two plans
+        // uploading the same file name never overwrite or delete each other's file
+        private static string UniqueName(string fileName)
+        {
+            var name = Path.GetFileName(fileName);
+            return $"{Path.GetFileNameWithoutExtension(name)}_{Guid.NewGuid().ToString("N")[..8]}{Path.GetExtension(name)}";
+        }
+
         private Task<(string Url, string Key)> UploadPlanImageAsync(IFormFile file) =>
-            _fileStorageService.UploadImageAsync(file, $"{PlanImageFolder}/", Path.GetFileName(file.FileName));
+            _fileStorageService.UploadImageAsync(file, PlanImageFolder, UniqueName(file.FileName));
+
+        private const long MaxPlanFileSizeInBytes = 20 * 1024 * 1024; // 20 MB
+
+        // The plan's PDF: checked before anything is saved or uploaded
+        private static void ValidatePlanFile(IFormFile? file)
+        {
+            if (file == null) return;
+            if (file.Length == 0)
+                throw new InvalidOperationException("File is empty");
+            if (!string.Equals(Path.GetExtension(file.FileName), ".pdf", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Only PDF files are allowed");
+            if (file.Length > MaxPlanFileSizeInBytes)
+                throw new InvalidOperationException("File size must not exceed 20 MB");
+        }
+
+        // Same folder and naming as the image; fileName keeps the name the admin uploaded, for display
+        private async Task<(string Url, string Key, string Name)> UploadPlanFileAsync(IFormFile file)
+        {
+            var name = Path.GetFileName(file.FileName);
+            var (url, key) = await _fileStorageService.UploadPdfAsync(file, PlanImageFolder, UniqueName(name));
+            return (url, key, name);
+        }
 
         // A file that can't be deleted from S3 must not fail the change - it is only an orphan
         private async Task DeleteFileQuietlyAsync(string? key)
@@ -210,6 +279,7 @@ namespace LearningBackendAPI.Services
             if (await _repository.DeletePlanAsync(id))
             {
                 await DeleteFileQuietlyAsync(plan.ImageKey);
+                await DeleteFileQuietlyAsync(plan.FileKey);
             }
         }
 

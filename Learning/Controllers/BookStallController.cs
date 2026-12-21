@@ -20,7 +20,7 @@ namespace LearningBackendAPI.Controllers
     [Authorize]
     public class BookStallController : BusinessControllerBase
     {
-        private const int MaxBookRequestSize = 80 * 1024 * 1024;   // PDF (50 MB) + images
+        private const int MaxBookRequestSize = 120 * 1024 * 1024;  // PDF (50 MB) + cover, front and 10 inside images (5 MB each)
 
         private readonly IBookStallService _service;
         private readonly IContentViewService _contentViewService;
@@ -52,7 +52,7 @@ namespace LearningBackendAPI.Controllers
 
         /// <summary>
         /// Admin. Form data: title, description?, bookStallType (Free | Paid | Sale), amount (Paid / Sale), folderId?, subFolderId?,
-        /// image?, file (PDF; required for Free / Paid), moduleName?, sendPush?; Sale only: sampleFrontImage?, insideBookImage (up to 4)
+        /// image?, file (PDF; required for Free / Paid), moduleName?, sendPush?; Paid / Sale: sampleFrontImage?, insideBookImage (up to 10)
         /// </summary>
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
@@ -129,6 +129,16 @@ namespace LearningBackendAPI.Controllers
         [Authorize(Roles = Constants.Roles.Admin)]
         public Task<IActionResult> UpdateOrderStatus(string orderId, [FromBody] BookStallOrderStatusRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.UpdateOrderStatusAsync(orderId, request, CurrentUserId), "Order status updated successfully")));
+
+        /// <summary>
+        /// Admin: refund of the order's excess payment - { refundStatus: "Pending" | "Completed", refundReference?, sendPush? }, the same
+        /// body as PUT /api/Enrollment/{id}/refund. Completed needs excessAmount above 0, records refundedAmount / refundReference /
+        /// refundedAt, and pushes the student unless sendPush is false. Pending undoes it (no push).
+        /// </summary>
+        [HttpPut("orders/{orderId}/refund")]
+        [Authorize(Roles = Constants.Roles.Admin)]
+        public Task<IActionResult> UpdateOrderRefund(string orderId, [FromBody] RefundStatusRequest request) => HandleAsync(async () =>
+            Ok(_responseHelper.Success(await _service.UpdateOrderRefundAsync(orderId, request, CurrentUserId), "Refund status updated successfully")));
 
         /// <summary>
         /// Student only: confirm a shipped Sale order has arrived (Shipped -> Delivered). The admin can't set Delivered.

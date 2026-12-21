@@ -42,12 +42,24 @@ namespace LearningBackendAPI.Models
         [BsonElement("googlePayment")]
         public GooglePayment GooglePayment { get; set; } = new();
 
-        // Home-screen banner, uploaded from the admin panel (POST /api/AppSettings/banner). BannerKey is only for replacing / deleting it
+        // Home-screen banners, in the order the app shows them (uploaded with POST /api/AppSettings/banner)
+        [BsonElement("banners")]
+        public List<AppBanner> Banners { get; set; } = new();
+
+        // Before several banners were allowed: the one banner. Only read (see AllBanners) and cleared on the next save
         [BsonElement("bannerUrl")]
-        public string? BannerUrl { get; set; }
+        [BsonIgnoreIfNull]
+        public string? LegacyBannerUrl { get; set; }
 
         [BsonElement("bannerKey")]
-        public string? BannerKey { get; set; }
+        [BsonIgnoreIfNull]
+        public string? LegacyBannerKey { get; set; }
+
+        // The banners, with an older single banner counted as the first one
+        public List<AppBanner> AllBanners() =>
+            Banners.Count > 0 || string.IsNullOrWhiteSpace(LegacyBannerUrl)
+                ? Banners
+                : new List<AppBanner> { new() { Url = LegacyBannerUrl, Key = LegacyBannerKey } };
 
         // Entered by the admin; the other figures on the home screen are calculated
         // Stored under a new name: older documents hold "totalPassed" as a single number, which is now ignored
@@ -56,6 +68,17 @@ namespace LearningBackendAPI.Models
 
         [BsonElement("updatedAt")]
         public DateTime? UpdatedAt { get; set; }
+    }
+
+    // One home-screen banner; Key is only for deleting it from storage
+    [BsonIgnoreExtraElements]
+    public class AppBanner
+    {
+        [BsonElement("url")]
+        public string Url { get; set; } = "";
+
+        [BsonElement("key")]
+        public string? Key { get; set; }
     }
 
     [BsonIgnoreExtraElements]

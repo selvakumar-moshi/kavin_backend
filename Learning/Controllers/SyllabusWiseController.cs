@@ -17,6 +17,9 @@ namespace LearningBackendAPI.Controllers
     [Authorize]
     public class SyllabusWiseController : BusinessControllerBase
     {
+        // A plan's image (5 MB) and PDF (20 MB) together
+        private const int MaxPlanRequestSize = 30 * 1024 * 1024;
+
         private readonly ISyllabusWiseService _service;
 
         public SyllabusWiseController(ISyllabusWiseService service, ResponseHelper responseHelper) : base(responseHelper)
@@ -39,13 +42,18 @@ namespace LearningBackendAPI.Controllers
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
         [Consumes("multipart/form-data")]
+        [RequestSizeLimit(MaxPlanRequestSize)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MaxPlanRequestSize)]
         public Task<IActionResult> CreatePlan([FromForm] SyllabusWisePlanRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.CreatePlanAsync(request), "Plan created successfully")));
 
-        /// <summary>Body: { title?, description?, amount? } - only what is sent changes (Admin only)</summary>
+        /// <summary>Form data: title?, description?, amount?, folderId?, image?, removeImage?, file? (PDF, max 20 MB), removeFile? -
+        /// only what is sent changes (Admin only)</summary>
         [HttpPut("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]
         [Consumes("multipart/form-data")]
+        [RequestSizeLimit(MaxPlanRequestSize)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MaxPlanRequestSize)]
         public Task<IActionResult> UpdatePlan(string id, [FromForm] SyllabusWisePlanRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.UpdatePlanAsync(id, request), "Plan updated successfully")));
 

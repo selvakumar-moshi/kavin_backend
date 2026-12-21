@@ -3,7 +3,7 @@ using LearningBackendAPI.Utils;
 
 namespace LearningBackendAPI.Services
 {
-    // A purchase whose excess payment the admin can refund: a batch enrollment or a syllabus wise payment
+    // A purchase whose excess payment the admin can refund: a batch enrollment, a syllabus wise payment or a Book Stall order
     public interface IRefundable
     {
         decimal ExcessAmount { get; }

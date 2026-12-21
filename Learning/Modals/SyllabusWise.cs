@@ -38,6 +38,17 @@ namespace LearningBackendAPI.Models
         [System.Text.Json.Serialization.JsonIgnore]
         public string? ImageKey { get; set; }
 
+        // Optional PDF (e.g. the syllabus document) uploaded to S3, with its original name; FileKey is only for replacing / deleting it
+        [BsonElement("fileUrl")]
+        public string? FileUrl { get; set; }
+
+        [BsonElement("fileName")]
+        public string? FileName { get; set; }
+
+        [BsonElement("fileKey")]
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? FileKey { get; set; }
+
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 

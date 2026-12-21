@@ -1,6 +1,6 @@
 namespace LearningBackendAPI.DTOs
 {
-    // PUT /api/Enrollment/{id}/refund and PUT /api/SyllabusWise/payments/{id}/refund - admin
+    // PUT /api/Enrollment/{id}/refund, PUT /api/SyllabusWise/payments/{id}/refund and PUT /api/BookStall/orders/{orderId}/refund - admin
     public class RefundStatusRequest
     {
         // "Pending" or "Completed". Completed needs an excess payment (excessAmount above 0)

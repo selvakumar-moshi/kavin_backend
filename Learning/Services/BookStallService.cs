@@ -22,6 +22,8 @@ namespace LearningBackendAPI.Services
         Task<PagedResult<BookStallOrder>> SearchOrdersAsync(BookStallOrderSearchRequest? request);
         /// <summary>Admin only: verify / reject the payment, and for a Sale book move it to Packed, then Shipped (Delivered is the student's).</summary>
         Task<BookStallOrder> UpdateOrderStatusAsync(string id, BookStallOrderStatusRequest request, string adminUserId);
+        /// <summary>Admin only: records the refund of an order's excess payment (Pending / Completed), as for courses and syllabus.</summary>
+        Task<BookStallOrder> UpdateOrderRefundAsync(string orderId, RefundStatusRequest request, string? adminUserId);
         /// <summary>Student only: confirms their shipped Sale order arrived (Shipped -> Delivered).</summary>
         Task<BookStallOrder> ConfirmDeliveryAsync(string orderId, string userId);
     }
@@ -31,7 +33,8 @@ namespace LearningBackendAPI.Services
         private const long MaxImageSize = 5 * 1024 * 1024;     // 5 MB
         private const long MaxPdfSize = 50 * 1024 * 1024;      // 50 MB
         private const long MaxScreenshotSize = 5 * 1024 * 1024;
-        private const int MaxInsideImages = 4;
+        // Sample (inside book) images of a Paid or Sale book
+        private const int MaxInsideImages = 10;
         private static readonly string[] ImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
         private const string BookFolder = "coaching/BookStall";
         private const string PaymentFolder = "coaching/BookStall/payment";
@@ -219,7 +222,8 @@ namespace LearningBackendAPI.Services
         // Uploads / removals. New keys go into "uploaded" (deleted again if saving fails), replaced ones into "removed" (deleted after saving)
         private async Task ApplyFilesAsync(BookStallBook book, BookStallRequest request, List<string> uploaded, List<string> removed)
         {
-            var isSale = book.BookStallType == Constants.BookStallTypes.Sale;
+            // Paid and Sale books show sample pages (a front image and inside book images); a Free book has none
+            var hasSamples = book.BookStallType is Constants.BookStallTypes.Paid or Constants.BookStallTypes.Sale;
 
             // Everything is checked before anything is uploaded
             if (request.Image is { Length: > 0 }) ValidateImage(request.Image, "Image");
@@ -227,13 +231,14 @@ namespace LearningBackendAPI.Services
             if (request.SampleFrontImage is { Length: > 0 }) ValidateImage(request.SampleFrontImage, "Sample front image");
             var newInside = (request.InsideBookImage ?? new List<IFormFile>()).Where(f => f is { Length: > 0 }).ToList();
             newInside.ForEach(f => ValidateImage(f, "Inside book image"));
-            if (!isSale && (request.SampleFrontImage is { Length: > 0 } || newInside.Count > 0))
+            if (!hasSamples && (request.SampleFrontImage is { Length: > 0 } || newInside.Count > 0))
             {
-                throw new InvalidOperationException("Sample front image and inside book images are only for Sale books");
+                throw new InvalidOperationException("Sample front image and inside book images are only for Paid and Sale books");
             }
 
+            // Saved images stay unless they are removed by URL (or all at once); a Free book keeps none
             var keptInside = book.InsideBookImages;
-            if (request.RemoveAllInsideBookImages == true || !isSale)
+            if (request.RemoveAllInsideBookImages == true || !hasSamples)
             {
                 keptInside = new List<BookStallImage>();
             }
@@ -292,7 +297,7 @@ namespace LearningBackendAPI.Services
                 (book.FileUrl, book.FileKey, book.FileName) = (null, null, null);
             }
 
-            // Sale samples
+            // Paid / Sale samples
             if (request.SampleFrontImage is { Length: > 0 })
             {
                 var (url, key) = await _fileStorageService.UploadImageAsync(request.SampleFrontImage, folder, await NameAsync("front_" + request.SampleFrontImage.FileName));
@@ -300,7 +305,7 @@ namespace LearningBackendAPI.Services
                 removed.Add(book.SampleFrontImageKey ?? "");
                 (book.SampleFrontImageUrl, book.SampleFrontImageKey) = (url, key);
             }
-            else if (request.RemoveSampleFrontImage == true || !isSale)
+            else if (request.RemoveSampleFrontImage == true || !hasSamples)
             {
                 removed.Add(book.SampleFrontImageKey ?? "");
                 (book.SampleFrontImageUrl, book.SampleFrontImageKey) = (null, null);
@@ -774,6 +779,38 @@ namespace LearningBackendAPI.Services
             if (order.SendPush == true)
             {
                 (order.PushStatus, order.PushMessage) = await NotifyAsync(order);
+            }
+
+            await FillBookImagesAsync(new List<BookStallOrder> { order });
+            await FillStudentsAsync(new List<BookStallOrder> { order });
+            return order;
+        }
+
+        // The same refund flow as a course enrollment and a syllabus payment (RefundHelper): the admin sends the excess back,
+        // then records it here with the refund's transaction reference. Completed pushes the student unless sendPush is false
+        public async Task<BookStallOrder> UpdateOrderRefundAsync(string orderId, RefundStatusRequest request, string? adminUserId)
+        {
+            var order = await _repository.GetOrderByIdAsync(orderId)
+                ?? throw new KeyNotFoundException("Order not found");
+
+            var completed = RefundHelper.Apply(order, request, adminUserId);
+            order.UpdatedAt = DateTime.UtcNow;
+            await _repository.UpdateOrderAsync(order);
+
+            order.SendPush = completed && request?.SendPush != false;
+            order.PushStatus = Constants.PushStatuses.None;
+            if (order.SendPush == true)
+            {
+                var refunded = order.RefundedAmount ?? 0;
+                (order.PushStatus, order.PushMessage) = await _pushNotifier.SendAsync(new[] { order.UserId }, "Refund completed",
+                    $"Your excess payment of {RefundHelper.Rupees(refunded)} for the book {order.BookTitle} has been successfully refunded.",
+                    new Dictionary<string, string>
+                    {
+                        ["type"] = "refundCompleted",
+                        ["orderId"] = order.Id,
+                        ["bookId"] = order.BookId,
+                        ["refundedAmount"] = refunded.ToString("0.##")
+                    });
             }
 
             await FillBookImagesAsync(new List<BookStallOrder> { order });

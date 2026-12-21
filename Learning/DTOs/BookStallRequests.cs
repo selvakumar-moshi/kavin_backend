@@ -21,8 +21,8 @@ namespace LearningBackendAPI.DTOs
         public IFormFile? File { get; set; }
         public bool? RemoveFile { get; set; }
 
-        // Sale only: front cover sample and up to 4 inside-page images (each JPG / PNG / WEBP, max 5 MB).
-        // On update, new insideBookImage files are added to the ones already there (4 at most in all);
+        // Paid and Sale books: front cover sample and up to 10 inside-page images (each JPG / PNG / WEBP, max 5 MB).
+        // On update, new insideBookImage files are added to the ones already there (10 at most in all);
         // removeInsideBookImages lists the URLs to delete first, or send removeAllInsideBookImages: true
         public IFormFile? SampleFrontImage { get; set; }
         public bool? RemoveSampleFrontImage { get; set; }

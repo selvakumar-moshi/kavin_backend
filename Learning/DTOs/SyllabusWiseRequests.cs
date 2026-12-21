@@ -14,6 +14,10 @@ namespace LearningBackendAPI.DTOs
         public IFormFile? Image { get; set; }
         // Update only: true removes the current image (ignored when a new Image is sent)
         public bool? RemoveImage { get; set; }
+        // Optional PDF for the plan (e.g. the syllabus document), max 20 MB. On update a new file replaces the current one
+        public IFormFile? File { get; set; }
+        // Update only: true removes the current file (ignored when a new File is sent)
+        public bool? RemoveFile { get; set; }
     }
 
     // POST /api/SyllabusWise/payment (multipart/form-data) - the student uploads the screenshot of their payment.

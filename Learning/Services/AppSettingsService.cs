@@ -12,6 +12,8 @@ namespace LearningBackendAPI.Services
         private const int MaxLinkLength = 500;
         private const string BannerFolder = "coaching/AppBanner";
         private const long MaxImageSizeInBytes = 5 * 1024 * 1024; // 5 MB
+        private const int MaxBanners = 10;
+        private static readonly string[] BannerExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
 
         // Total Questions counts these modules only
         private static readonly string[] QuestionCountQuizTypes =
@@ -41,39 +43,89 @@ namespace LearningBackendAPI.Services
             return await WithStatsAsync(ToDto(await _repository.GetAsync() ?? new AppSettings()));
         }
 
-        // Replaces the banner (the old image is removed from storage). The settings must exist first.
-        public async Task<AppSettingsDto> UploadBannerAsync(IFormFile? file)
+        // Adds the images after the saved banners (10 at most in all). The settings must exist first.
+        public async Task<AppSettingsDto> UploadBannerAsync(IEnumerable<IFormFile?> files)
         {
-            if (file == null || file.Length == 0)
+            var images = files.Where(f => f is { Length: > 0 }).Select(f => f!).ToList();
+            if (images.Count == 0)
                 throw new InvalidOperationException("Banner image is required");
-            if (file.Length > MaxImageSizeInBytes)
-                throw new InvalidOperationException("Banner image size must not exceed 5 MB");
+            foreach (var image in images)
+            {
+                if (!BannerExtensions.Contains(Path.GetExtension(image.FileName).ToLowerInvariant()))
+                    throw new InvalidOperationException("Banner images must be JPG, PNG or WEBP");
+                if (image.Length > MaxImageSizeInBytes)
+                    throw new InvalidOperationException("Banner image size must not exceed 5 MB");
+            }
 
             var settings = await _repository.GetAsync()
                 ?? throw new KeyNotFoundException("App settings have not been created yet. Use POST to create them.");
+            var banners = settings.AllBanners().ToList();
+            if (banners.Count + images.Count > MaxBanners)
+                throw new InvalidOperationException($"You can have at most {MaxBanners} banners ({banners.Count} already added)");
 
-            // Its own folder per upload, so the new URL never serves a cached copy of the old banner
-            var (url, key) = await _fileStorage.UploadImageAsync(file, $"{BannerFolder}/", Path.GetFileName(file.FileName));
-            var oldKey = settings.BannerKey;
-            settings.BannerUrl = url;
-            settings.BannerKey = key;
-            settings.UpdatedAt = DateTime.UtcNow;
-            await _repository.SaveAsync(settings);
-            await DeleteFileAsync(oldKey);
+            var uploaded = new List<string>();
+            try
+            {
+                foreach (var image in images)
+                {
+                    // Straight under coaching/AppBanner with a unique name, so a new banner never overwrites (or serves a cached copy of) another
+                    var name = Path.GetFileName(image.FileName);
+                    var unique = $"{Path.GetFileNameWithoutExtension(name)}_{Guid.NewGuid().ToString("N")[..8]}{Path.GetExtension(name)}";
+                    var (url, key) = await _fileStorage.UploadImageAsync(image, BannerFolder, unique);
+                    uploaded.Add(key);
+                    banners.Add(new AppBanner { Url = url, Key = key });
+                }
+                SetBanners(settings, banners);
+                settings.UpdatedAt = DateTime.UtcNow;
+                await _repository.SaveAsync(settings);
+            }
+            catch
+            {
+                foreach (var key in uploaded) await DeleteFileAsync(key);
+                throw;
+            }
             return await WithStatsAsync(ToDto(settings));
         }
 
-        public async Task<AppSettingsDto> RemoveBannerAsync()
+        // url given: removes that banner. Left out: removes every banner
+        public async Task<AppSettingsDto> RemoveBannerAsync(string? url = null)
         {
             var settings = await _repository.GetAsync()
                 ?? throw new KeyNotFoundException("App settings have not been created yet. Use POST to create them.");
-            var oldKey = settings.BannerKey;
-            settings.BannerUrl = null;
-            settings.BannerKey = null;
+            var banners = settings.AllBanners().ToList();
+            var removed = string.IsNullOrWhiteSpace(url)
+                ? banners
+                : banners.Where(b => b.Url == url.Trim()).ToList();
+            if (!string.IsNullOrWhiteSpace(url) && removed.Count == 0)
+                throw new KeyNotFoundException("Banner not found");
+
+            SetBanners(settings, banners.Except(removed).ToList());
             settings.UpdatedAt = DateTime.UtcNow;
             await _repository.SaveAsync(settings);
-            await DeleteFileAsync(oldKey);
+            foreach (var banner in removed) await DeleteFileAsync(banner.Key);
             return await WithStatsAsync(ToDto(settings));
+        }
+
+        // Saves the list as "banners" and drops the old single-banner fields
+        private static void SetBanners(AppSettings settings, List<AppBanner> banners)
+        {
+            settings.Banners = banners;
+            settings.LegacyBannerUrl = null;
+            settings.LegacyBannerKey = null;
+        }
+
+        // bannerUrl in a POST / PUT body: the saved banners to keep, in their new order. Null keeps them all as they are
+        private static (List<AppBanner> Kept, List<AppBanner> Removed) KeepBanners(List<AppBanner> saved, List<string>? keep)
+        {
+            if (keep == null) return (saved, new List<AppBanner>());
+            var kept = new List<AppBanner>();
+            foreach (var url in keep.Select(u => (u ?? "").Trim()).Where(u => u.Length > 0).Distinct())
+            {
+                var banner = saved.FirstOrDefault(b => b.Url == url)
+                    ?? throw new InvalidOperationException("bannerUrl can only list saved banners - upload new images with POST /api/AppSettings/banner");
+                kept.Add(banner);
+            }
+            return (kept, saved.Except(kept).ToList());
         }
 
         // A file that can't be deleted from S3 must not fail the change - it is only an orphan
@@ -111,9 +163,11 @@ namespace LearningBackendAPI.Services
             return await SaveAsync(request, existing);
         }
 
-        // The banner is not part of this body (it has its own endpoint), so it is carried over; so is totalPassed when left out
+        // New banner images have their own endpoint; bannerUrl here only keeps / reorders / removes saved ones (left out = kept).
+        // totalPassed is carried over when left out
         private async Task<AppSettingsDto> SaveAsync(AppSettingsDto request, AppSettings? existing)
         {
+            var (banners, removedBanners) = KeepBanners(existing?.AllBanners() ?? new List<AppBanner>(), request.BannerUrl);
             var totalPassed = request.TotalPassed == null
                 ? existing?.TotalPassed ?? new List<PassedCount>()
                 : PassedCounts(request.TotalPassed);
@@ -141,13 +195,13 @@ namespace LearningBackendAPI.Services
                     Batch = Message(info?.Batch, "infoMessages.batch"),
                     Quiz = Message(info?.Quiz, "infoMessages.quiz")
                 },
-                BannerUrl = existing?.BannerUrl,
-                BannerKey = existing?.BannerKey,
+                Banners = banners,
                 TotalPassed = totalPassed,
                 UpdatedAt = DateTime.UtcNow
             };
 
             await _repository.SaveAsync(settings);
+            foreach (var banner in removedBanners) await DeleteFileAsync(banner.Key);
             return await WithStatsAsync(ToDto(settings));
         }
 
@@ -231,7 +285,7 @@ namespace LearningBackendAPI.Services
                 Quiz = s.InfoMessages?.Quiz ?? ""
             },
             TotalPassed = (s.TotalPassed ?? new()).Select(p => new PassedCountDto { Name = p.Name, Mark = p.Mark }).ToList(),
-            BannerUrl = s.BannerUrl ?? ""
+            BannerUrl = s.AllBanners().Select(b => b.Url).ToList()
         };
     }
 }

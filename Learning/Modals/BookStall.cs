@@ -135,7 +135,7 @@ namespace LearningBackendAPI.Models
     /// changes what was bought.
     /// </summary>
     [BsonIgnoreExtraElements]
-    public class BookStallOrder
+    public class BookStallOrder : LearningBackendAPI.Services.IRefundable
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
@@ -251,6 +251,31 @@ namespace LearningBackendAPI.Models
 
         [BsonIgnore]
         public decimal ExcessAmount => Math.Max(0, PaidAmount - Amount);
+
+        // Refund of ExcessAmount, set by the admin (PUT /api/BookStall/orders/{orderId}/refund) - the same as a course enrollment's.
+        // Read RefundStatus; the saved value is internal
+        [BsonElement("refundStatus")]
+        [JsonIgnore]
+        public string? SavedRefundStatus { get; set; }
+
+        // None (nothing overpaid), Pending (overpaid, not refunded yet) or Completed
+        [BsonIgnore]
+        public string RefundStatus => Utils.Constants.RefundStatuses.Effective(SavedRefundStatus, ExcessAmount);
+
+        // What was refunded, the refund's transaction reference and when (set when the refund is marked Completed)
+        [BsonElement("refundedAmount")]
+        [BsonRepresentation(BsonType.Decimal128)]
+        public decimal? RefundedAmount { get; set; }
+
+        [BsonElement("refundReference")]
+        public string? RefundReference { get; set; }
+
+        [BsonElement("refundedAt")]
+        public DateTime? RefundedAt { get; set; }
+
+        [BsonElement("refundedByAdminId")]
+        [JsonIgnore]
+        public string? RefundedByAdminId { get; set; }
 
         // The latest payment's amount and date (the date shown in the screenshot, else when it was uploaded)
         [BsonIgnore]
