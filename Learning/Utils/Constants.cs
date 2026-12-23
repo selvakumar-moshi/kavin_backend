@@ -49,8 +49,8 @@
             public const string BatchDateRangeInvalid = "Batch start date must be before or equal to the end date";
             public const string BatchCourseMismatch = "Selected batch does not belong to the selected course";
             public const string BatchExpired = "Selected batch has already ended";
-            public const string EnrollmentDropped = "Your enrollment for this course was dropped - please contact the admin to rejoin";
-            public const string CourseAlreadyEnrolled = "You are already enrolled in this course. To join another batch, please contact the Administration.";
+            public const string EnrollmentDropped = "Your enrollment for this batch was dropped - please contact the admin to rejoin";
+            public const string BatchAlreadyEnrolled = "You are already enrolled in this batch";
             public const string NotificationNotFound = "Notification not found";
             public const string InvalidCourseType = "courseType must be 'Paid', 'Free' or 'All'";
             public const string InvalidMaterialAccess = "MaterialToView must be either 'Paid' or 'Free'";

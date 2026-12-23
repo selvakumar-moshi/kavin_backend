@@ -243,14 +243,14 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException(Constants.Messages.BatchExpired);
             }
 
-            // A student can't pick a different batch (or re-activate a drop) on their own - once
-            // enrolled in a course, batch changes and rejoins go through the admin.
+            // Every batch is its own enrollment, so a student may join several batches of a course. Only the same batch is refused,
+            // and a batch the student was dropped from can only be rejoined through the admin.
             var existing = (await _enrollmentRepository.GetByUserIdAsync(userId))
-                .Where(e => e.CourseId == course.Id)
+                .Where(e => e.CourseId == course.Id && e.BatchId == batch.Id)
                 .ToList();
             if (existing.Any(e => e.Status != Constants.EnrollmentStatuses.Dropped))
             {
-                throw new InvalidOperationException(Constants.Messages.CourseAlreadyEnrolled);
+                throw new InvalidOperationException(Constants.Messages.BatchAlreadyEnrolled);
             }
             if (existing.Count > 0)
             {
