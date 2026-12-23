@@ -264,7 +264,7 @@ namespace LearningBackendAPI.Services
         };
         private static readonly string[] DefaultSearchFields = { "title", "courseName" };
 
-        public async Task<PagedResult<Batch>> GetBatchesAsync(string? courseId, bool includeExpired, string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize)
+        public async Task<PagedResult<Batch>> GetBatchesAsync(string? courseId, bool includeExpired, string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize, string? studentId = null)
         {
             var batches = string.IsNullOrWhiteSpace(courseId)
                 ? await _batchRepository.GetAllAsync()
@@ -276,7 +276,23 @@ namespace LearningBackendAPI.Services
             }
 
             var filtered = TextSearchHelper.ApplyFilter(batches, searchTerm, globalFilter, SearchFields, DefaultSearchFields);
-            return PagingHelper.ToPagedResult(filtered, pageNumber, pageSize);
+            var page = PagingHelper.ToPagedResult(filtered, pageNumber, pageSize);
+
+            if (!includeExpired)
+            {
+                // The group links are paid content: only a student with a verified enrollment in the batch gets them
+                var verifiedBatchIds = string.IsNullOrWhiteSpace(studentId)
+                    ? new HashSet<string?>()
+                    : (await _enrollmentRepository.GetByUserIdAsync(studentId))
+                        .Where(e => e.Status == Constants.EnrollmentStatuses.Verified)
+                        .Select(e => e.BatchId).ToHashSet();
+                foreach (var batch in page.Items.Where(b => !verifiedBatchIds.Contains(b.Id)))
+                {
+                    batch.WhatsAppLink = null;
+                    batch.TelegramLink = null;
+                }
+            }
+            return page;
         }
 
         public async Task<bool> DeleteBatchAsync(string id)

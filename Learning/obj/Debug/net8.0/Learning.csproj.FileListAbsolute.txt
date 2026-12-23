@@ -210,3 +210,11 @@ C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\bookstall\Learning.run
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\bookstall\Learning.runtimeconfig.dev.json
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\bookstall\Learning.dll
 C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\bookstall\Learning.pdb
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\apitest\appsettings.Development.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\apitest\appsettings.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\apitest\Learning.exe
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\apitest\Learning.deps.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\apitest\Learning.runtimeconfig.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\apitest\Learning.runtimeconfig.dev.json
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\apitest\Learning.dll
+C:\Users\selvakumar.gunasekar\AppData\Local\Temp\claude\s\apitest\Learning.pdb

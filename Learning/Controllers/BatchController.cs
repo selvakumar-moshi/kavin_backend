@@ -75,7 +75,8 @@ namespace LearningBackendAPI.Controllers
         /// Get batches, optionally filtered via a { courseId, searchTerm, globalFilter, pageNumber, pageSize }
         /// body payload (globalFilter: subset of title/courseName). Admin (authenticated) sees all
         /// batches including past ones; everyone else (including anonymous callers during registration)
-        /// only sees current/future, non-expired batches. pageNumber/pageSize default to 1/10 if omitted.
+        /// only sees current/future, non-expired batches, and gets whatsAppLink / telegramLink only for a batch
+        /// they hold a verified enrollment in. pageNumber/pageSize default to 1/10 if omitted.
         /// </summary>
         [HttpPost("search")]
         [AllowAnonymous]
@@ -84,7 +85,7 @@ namespace LearningBackendAPI.Controllers
             var isAdmin = User.FindFirstValue(ClaimTypes.Role) == Constants.Roles.Admin;
             var batches = await _batchService.GetBatchesAsync(
                 request?.CourseId, includeExpired: isAdmin, request?.SearchTerm, request?.GlobalFilter,
-                request?.PageNumber ?? 1, request?.PageSize ?? 10);
+                request?.PageNumber ?? 1, request?.PageSize ?? 10, User.FindFirstValue(ClaimTypes.NameIdentifier));
             return Ok(_responseHelper.Success(batches, "Batches retrieved successfully"));
         }
 
