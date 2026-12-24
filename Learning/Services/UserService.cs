@@ -339,6 +339,19 @@ namespace LearningBackendAPI.Services
                 ? await ResolveSyllabusPlansAsync(request.Syllabus)
                 : new List<(SyllabusWisePlan Plan, bool? PaymentRequired)>();
 
+            // The same rules as at registration
+            var address = request.Address?.Trim();
+            var pincode = request.Pincode?.Trim();
+            if (address?.Length > 250)
+            {
+                throw new InvalidOperationException("Address must not exceed 250 characters");
+            }
+
+            if (!string.IsNullOrEmpty(pincode) && (pincode.Length != 6 || !pincode.All(char.IsAsciiDigit) || pincode[0] == '0'))
+            {
+                throw new InvalidOperationException("Pincode must be 6 digits");
+            }
+
             if (!string.IsNullOrWhiteSpace(request.FirstName))
             {
                 user.FirstName = request.FirstName.Trim();
@@ -357,6 +370,17 @@ namespace LearningBackendAPI.Services
             if (!string.IsNullOrWhiteSpace(request.District))
             {
                 user.District = request.District.Trim();
+            }
+
+            // null = not sent (older app versions, the admin panel), so what is stored is kept
+            if (address != null)
+            {
+                user.Address = address.Length == 0 ? null : address;
+            }
+
+            if (pincode != null)
+            {
+                user.Pincode = pincode.Length == 0 ? null : pincode;
             }
 
             await _userRepository.UpdateAsync(id, user);

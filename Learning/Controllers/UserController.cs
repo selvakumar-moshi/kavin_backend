@@ -150,6 +150,10 @@ namespace LearningBackendAPI.Controllers
             {
                 return NotFound(_responseHelper.NotFound<object>(ex.Message));
             }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(_responseHelper.BadRequest<object>(ex.Message));
+            }
         }
 
         /// <summary>

@@ -6,6 +6,9 @@ namespace LearningBackendAPI.DTOs
         public string? LastName { get; set; }
         public string? PhoneNumber { get; set; }
         public string? District { get; set; }
+        // Left out / null: stays as it is. Empty: removed. Otherwise at most 250 characters and a 6-digit pincode
+        public string? Address { get; set; }
+        public string? Pincode { get; set; }
         public List<CourseEnrollmentRequest>? Courses { get; set; }
         // Admin only (PUT /api/User/{id}): Syllabus Wise plans to give the student. A plan the student already has is left as it is,
         // so sending the full list again on every edit is fine. Nothing is removed by leaving a plan out.
