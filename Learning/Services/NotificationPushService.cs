@@ -104,6 +104,10 @@ namespace LearningBackendAPI.Services
             {
                 data["moduleName"] = notification.ModuleName;
             }
+            // What the notification was filed under, so the app can open that batch or syllabus
+            if (!string.IsNullOrWhiteSpace(notification.CourseId)) data["courseId"] = notification.CourseId;
+            if (!string.IsNullOrWhiteSpace(notification.BatchId)) data["batchId"] = notification.BatchId;
+            if (!string.IsNullOrWhiteSpace(notification.SyllabusId)) data["syllabusId"] = notification.SyllabusId;
             // Older notifications linked by module id. A module that was deleted since is left out, so the app just opens the notification.
             if (!string.IsNullOrWhiteSpace(notification.ModuleId))
             {

@@ -167,6 +167,20 @@ namespace LearningBackendAPI.Models
         [JsonIgnore]
         public List<string>? HiddenBy { get; set; }
 
+        // Students who opened it or marked it as read; never returned (a student gets isRead instead)
+        [BsonElement("readBy")]
+        [JsonIgnore]
+        public List<string>? ReadBy { get; set; }
+
+        // Students who cleared it from their bell. Unlike hiddenBy it stays in the other lists (Government Jobs, Recruitment Board).
+        [BsonElement("clearedBy")]
+        [JsonIgnore]
+        public List<string>? ClearedBy { get; set; }
+
+        // Whether the student asking has read it. Filled in for students only, not stored.
+        [BsonIgnore]
+        public bool? IsRead { get; set; }
+
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 

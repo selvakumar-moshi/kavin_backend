@@ -64,7 +64,8 @@ namespace LearningBackendAPI.Services
             FolderId = m.FolderId,
             SubFolderId = m.SubFolderId,
             SyllabusWise = true,
-            Extra = new() { ["fileName"] = m.PdfFileName }
+            // syllabusType: whether the app opens it under Study Material or Video
+            Extra = new() { ["fileName"] = m.PdfFileName, ["syllabusType"] = m.SyllabusType }
         };
 
         // Book Stall: every student can see every book, so every student gets the push
@@ -147,7 +148,7 @@ namespace LearningBackendAPI.Services
         }
 
         // "" or spaces = no module name
-        public static string? CleanModuleName(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        public static string? CleanModuleName(string? value) => Constants.AppModules.Clean(value);
 
         public async Task SendIfRequestedAsync(IContentPushResult item, ContentPushTarget target, bool? sendPush, bool isUpdate)
         {
@@ -172,13 +173,15 @@ namespace LearningBackendAPI.Services
                     ["contentId"] = target.ContentId,
                     ["title"] = target.Title
                 };
-                var path = new List<string?> { target.ModuleName };
-                Add(data, "moduleName", target.ModuleName);
+                var course = string.IsNullOrWhiteSpace(target.CourseId) ? null : await _courseRepository.GetByIdAsync(target.CourseId);
+                // Saved without a module: the one this kind of content belongs to, so the app always knows which card it is under
+                var module = target.ModuleName ?? Constants.AppModules.For(target.ContentType, target.Extra?.GetValueOrDefault("quizType"), course?.IsFree);
+                var path = new List<string?> { module };
+                Add(data, "moduleName", module);
 
                 // Course / batch part of the path
                 if (!string.IsNullOrWhiteSpace(target.CourseId))
                 {
-                    var course = await _courseRepository.GetByIdAsync(target.CourseId);
                     data["courseId"] = target.CourseId;
                     Add(data, "courseName", course?.CourseName);
                     path.Add(course?.CourseName);

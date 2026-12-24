@@ -49,6 +49,16 @@ namespace LearningBackendAPI.Repositories
             await _notifications.UpdateOneAsync(n => n.Id == id, Builders<Notification>.Update.AddToSet(n => n.HiddenBy, userId));
         }
 
+        public async Task MarkForUserAsync(IEnumerable<string> ids, string userId, bool clear)
+        {
+            var update = Builders<Notification>.Update.AddToSet(n => n.ReadBy, userId);
+            if (clear)
+            {
+                update = update.AddToSet(n => n.ClearedBy, userId);
+            }
+            await _notifications.UpdateManyAsync(Builders<Notification>.Filter.In(n => n.Id, ids), update);
+        }
+
         public async Task<List<string>> GetDuePushIdsAsync(DateTime now)
             => await _notifications
                 .Find(n => n.PushStatus == Constants.PushStatuses.Scheduled && n.PushScheduledAt <= now)

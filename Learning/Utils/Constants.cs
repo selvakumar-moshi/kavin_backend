@@ -169,6 +169,47 @@
         }
 
         // Content that shows a "(New)" badge to a student until they open it (see ContentView)
+        // The modules an admin can pick (moduleName). The admin panel's APP_MODULE_OPTIONS and the mobile app's open-content.ts use the
+        // same values, and the app opens the module's card from them. Other text is still accepted: modules can also be set up by hand.
+        public static class AppModules
+        {
+            public const string FreeTests = "Free Competitive Exam Tests";
+            public const string SchoolBook = "School Book Revision";
+            public const string PreviousYear = "Previous Year Questions";
+            public const string CurrentAffairs = "Current Affairs";
+            public const string SyllabusWise = "Syllabus Wise Tests";
+            public const string Courses = "Courses";
+            public const string DailyTest = "Daily Test";
+            public const string BookStall = "Book Stall";
+
+            public static readonly string[] All = { "SRB / DRB Cooperative Courses", "TNPSC Courses", "Other Competitive Exams", FreeTests,
+                "Government Jobs", SchoolBook, PreviousYear, CurrentAffairs, SyllabusWise, Courses, DailyTest, BookStall };
+
+            // One spelling per module (any case / spacing in); text that isn't one of them is only trimmed; empty = null
+            public static string? Clean(string? value)
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return null;
+                }
+                static string Key(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
+                return All.FirstOrDefault(m => Key(m) == Key(value)) ?? value.Trim();
+            }
+
+            // The module of content that was saved without one. isFree is about its course; null = no course.
+            public static string? For(string contentType, string? quizType, bool? isFree) => contentType switch
+            {
+                ContentTypes.SyllabusMaterial => SyllabusWise,
+                ContentTypes.BookStall => BookStall,
+                ContentTypes.Quiz when quizType == QuizTypes.School => SchoolBook,
+                ContentTypes.Quiz when quizType == QuizTypes.PreviousYear => PreviousYear,
+                ContentTypes.Quiz when quizType == QuizTypes.CurrentAffairs => CurrentAffairs,
+                ContentTypes.Quiz when quizType == QuizTypes.SyllabusWise => SyllabusWise,
+                ContentTypes.Quiz when quizType == QuizTypes.Daily => DailyTest,
+                _ => isFree switch { true => FreeTests, false => Courses, null => null }
+            };
+        }
+
         public static class ContentTypes
         {
             public const string StudyMaterial = "studyMaterial";

@@ -391,12 +391,8 @@ namespace LearningBackendAPI.Services
                 {
                     book.FileUrl = null;
                 }
-                var latest = mine.OrderByDescending(o => o.CreatedAt).FirstOrDefault();
-                if (latest != null)
-                {
-                    latest.Payments = new List<EnrollmentPayment>();   // the list view doesn't need the screenshots
-                }
-                book.MyOrder = latest;
+                // The payments stay on the order: paidAmount, pendingAmount, excessAmount and refundStatus are worked out from them
+                book.MyOrder = mine.OrderByDescending(o => o.CreatedAt).FirstOrDefault();
             }
         }
 

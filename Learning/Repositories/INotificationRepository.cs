@@ -11,6 +11,8 @@ namespace LearningBackendAPI.Repositories
         Task<bool> DeleteAsync(string id);
         /// <summary>Hides the notification from one student's list only.</summary>
         Task AddHiddenByAsync(string id, string userId);
+        /// <summary>Marks the notifications as read for one student and, with clear, takes them out of that student's bell.</summary>
+        Task MarkForUserAsync(IEnumerable<string> ids, string userId, bool clear);
 
         // Push dispatch. These are atomic updates so two instances (or a restart) can't send the same push twice.
         Task<List<string>> GetDuePushIdsAsync(DateTime now);

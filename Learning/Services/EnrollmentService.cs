@@ -205,6 +205,7 @@ namespace LearningBackendAPI.Services
                 ["type"] = "enrollmentStatus",
                 ["enrollmentId"] = enrollment.Id,
                 ["courseId"] = enrollment.CourseId,
+                ["batchId"] = enrollment.BatchId ?? "",
                 ["status"] = status
             });
         }

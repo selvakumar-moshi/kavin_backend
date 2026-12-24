@@ -11,8 +11,16 @@ namespace LearningBackendAPI.DTOs
         // courseId / batchId: the notifications picked for this course / batch (Free or Paid; the app's course section)
         public string? CourseId { get; set; }
         public string? BatchId { get; set; }
+        // true (students): the bell's list - no Flash Notifications, none this student cleared, newest first. Each item carries isRead.
+        public bool? Bell { get; set; }
         public Dictionary<string, string>? GlobalFilter { get; set; }
         public int PageNumber { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+    }
+
+    // Body of mark-read and clear
+    public class NotificationIdsRequest
+    {
+        public List<string>? Ids { get; set; }
     }
 }

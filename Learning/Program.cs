@@ -129,7 +129,11 @@ void ConfigureServices(IServiceCollection services, IConfiguration configuration
     services.AddScoped<IModuleRepository, ModuleRepository>();
 
     // Push notifications (FCM): the sender is a singleton (it holds the Firebase app); the scheduler sends queued pushes
-    services.AddSingleton<IPushSender, FcmPushSender>();
+    // Android tokens go through FCM, iPhone (Expo) tokens through Expo's push service
+    services.AddHttpClient(ExpoPushSender.ClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
+    services.AddSingleton<FcmPushSender>();
+    services.AddSingleton<ExpoPushSender>();
+    services.AddSingleton<IPushSender, PushSender>();
     services.AddScoped<INotificationPushService, NotificationPushService>();
     services.AddScoped<IPushNotifier, PushNotifier>();
     services.AddScoped<IContentPushService, ContentPushService>();

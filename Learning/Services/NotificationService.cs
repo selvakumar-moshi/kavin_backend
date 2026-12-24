@@ -537,7 +537,7 @@ namespace LearningBackendAPI.Services
 
         // Free text for the app (not checked against the modules); empty = none
         private static string? CleanModuleName(string? moduleName)
-            => string.IsNullOrWhiteSpace(moduleName) ? null : moduleName.Trim();
+            => Constants.AppModules.Clean(moduleName);
 
         // Older notifications linked to a module by id: its name, route and item type, so the admin panel and the app don't need a
         // second call. A name the admin typed is kept as it is.
@@ -609,6 +609,22 @@ namespace LearningBackendAPI.Services
                 throw new KeyNotFoundException(Constants.Messages.NotificationNotFound);
             }
             await _notificationRepository.AddHiddenByAsync(id, userId);
+        }
+
+        private const int MaxMarkedAtOnce = 1000;
+
+        public async Task MarkForUserAsync(IEnumerable<string>? ids, string userId, bool clear)
+        {
+            var valid = (ids ?? Enumerable.Empty<string>()).Where(id => MongoDB.Bson.ObjectId.TryParse(id, out _)).Distinct().ToList();
+            if (valid.Count == 0)
+            {
+                throw new InvalidOperationException("ids is required: at least one notification id");
+            }
+            if (valid.Count > MaxMarkedAtOnce)
+            {
+                throw new InvalidOperationException($"At most {MaxMarkedAtOnce} notifications can be sent in one call");
+            }
+            await _notificationRepository.MarkForUserAsync(valid, userId, clear);
         }
 
         private static bool HasFile(IFormFile? file) => file != null && file.Length > 0;
@@ -785,7 +801,7 @@ namespace LearningBackendAPI.Services
             n.PushError = null;
         }
 
-        public async Task<PagedResult<Notification>> GetAllNotificationsAsync(string? notificationType, string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize, string? viewerUserId = null, bool isAdmin = true, string? syllabusId = null, string? courseId = null, string? batchId = null)
+        public async Task<PagedResult<Notification>> GetAllNotificationsAsync(string? notificationType, string? searchTerm, Dictionary<string, string>? globalFilter, int pageNumber, int pageSize, string? viewerUserId = null, bool isAdmin = true, string? syllabusId = null, string? courseId = null, string? batchId = null, bool bell = false)
         {
             var notifications = await _notificationRepository.GetAllAsync();
 
@@ -811,6 +827,15 @@ namespace LearningBackendAPI.Services
                 notifications = notifications
                     .Where(n => (n.PushStartDate == null || n.PushStartDate <= now) && (n.PushEndDate == null || n.PushEndDate >= now))
                     .ToList();
+                if (bell)
+                {
+                    // A type that isn't known is an old Flash Notification
+                    notifications = notifications
+                        .Where(n => Constants.NotificationTypes.Normalize(n.NotificationType) is not (null or Constants.NotificationTypes.Flash)
+                            && n.ClearedBy?.Contains(viewerUserId ?? "") != true)
+                        .ToList();
+                }
+                notifications.ForEach(n => n.IsRead = n.ReadBy?.Contains(viewerUserId ?? "") == true);
                 notifications.ForEach(HidePushDetails);
             }
 
@@ -843,6 +868,10 @@ namespace LearningBackendAPI.Services
             static bool IsJob(Notification n) => Constants.NotificationTypes.Normalize(n.NotificationType) == Constants.NotificationTypes.Job;
             var newestJobsFirst = new Queue<Notification>(notifications.Where(IsJob).Reverse());
             notifications = notifications.Select(n => IsJob(n) ? newestJobsFirst.Dequeue() : n).ToList();
+            if (bell && !isAdmin)
+            {
+                notifications = notifications.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id, StringComparer.Ordinal).ToList();
+            }
 
             var filtered = TextSearchHelper.ApplyFilter(notifications, searchTerm, globalFilter, SearchFields, DefaultSearchFields);
             var page = PagingHelper.ToPagedResult(filtered, pageNumber, pageSize);

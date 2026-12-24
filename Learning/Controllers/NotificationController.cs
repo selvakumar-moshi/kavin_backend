@@ -181,8 +181,34 @@ namespace LearningBackendAPI.Controllers
                 var isAdmin = User.IsInRole(Constants.Roles.Admin);
                 var notifications = await _notificationService.GetAllNotificationsAsync(
                     request?.NotificationType, request?.SearchTerm, request?.GlobalFilter, request?.PageNumber ?? 1, request?.PageSize ?? 10,
-                    User.FindFirstValue(ClaimTypes.NameIdentifier), isAdmin, request?.SyllabusId, request?.CourseId, request?.BatchId);
+                    User.FindFirstValue(ClaimTypes.NameIdentifier), isAdmin, request?.SyllabusId, request?.CourseId, request?.BatchId, request?.Bell == true);
                 return Ok(_responseHelper.Success(notifications, "Notifications retrieved successfully"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(_responseHelper.BadRequest<object>(ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// The mobile app: mark notifications as read for the logged-in student (body: { "ids": [...] }, up to 1000). They then come back with isRead true.
+        /// </summary>
+        [HttpPost("mark-read")]
+        public Task<IActionResult> MarkRead([FromBody] NotificationIdsRequest? request) => MarkAsync(request, clear: false, "Marked as read");
+
+        /// <summary>
+        /// The mobile app's "Clear All": take notifications out of the logged-in student's bell (body: { "ids": [...] }, up to 1000).
+        /// They stay in the other lists, such as Government Jobs, and for everyone else.
+        /// </summary>
+        [HttpPost("clear")]
+        public Task<IActionResult> Clear([FromBody] NotificationIdsRequest? request) => MarkAsync(request, clear: true, "Notifications cleared");
+
+        private async Task<IActionResult> MarkAsync(NotificationIdsRequest? request, bool clear, string message)
+        {
+            try
+            {
+                await _notificationService.MarkForUserAsync(request?.Ids, User.FindFirstValue(ClaimTypes.NameIdentifier)!, clear);
+                return Ok(_responseHelper.Success<object>(null, message));
             }
             catch (InvalidOperationException ex)
             {
