@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace LearningBackendAPI.Controllers
 {
     /// <summary>
-    /// The "(New)" badge. Lists of study materials, videos, question papers, syllabus materials and quizzes carry isNew for the
-    /// student; opening one by id (GET .../{id}) marks it read. Content the app opens without that call (a PDF or video straight
+    /// The "(New)" badge. Lists of study materials, videos, question papers, syllabus materials, quizzes, batches and syllabus wise
+    /// plans carry isNew for the student; opening one by id (GET .../{id}) marks it read. Content the app opens without that call (a PDF or video straight
     /// from the list) is marked read here.
     /// </summary>
     [ApiController]
@@ -29,7 +29,7 @@ namespace LearningBackendAPI.Controllers
 
         /// <summary>
         /// Marks one item as read for the current student: { contentType, contentId }. contentType is studyMaterial, videoMaterial,
-        /// questionPaper, syllabusMaterial or quiz. Calling it again is fine. Admins have no badge, so for them it does nothing.
+        /// questionPaper, syllabusMaterial, quiz, bookStall, batch or syllabusPlan. Calling it again is fine. Admins have no badge, so for them it does nothing.
         /// </summary>
         [HttpPost("mark-read")]
         public async Task<IActionResult> MarkRead([FromBody] ContentViewRequest request)

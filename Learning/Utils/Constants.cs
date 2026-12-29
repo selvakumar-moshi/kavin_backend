@@ -218,8 +218,10 @@
             public const string SyllabusMaterial = "syllabusMaterial";
             public const string Quiz = "quiz";
             public const string BookStall = "bookStall";
+            public const string Batch = "batch";
+            public const string SyllabusPlan = "syllabusPlan";
 
-            public static readonly string[] All = { StudyMaterial, VideoMaterial, QuestionPaper, SyllabusMaterial, Quiz, BookStall };
+            public static readonly string[] All = { StudyMaterial, VideoMaterial, QuestionPaper, SyllabusMaterial, Quiz, BookStall, Batch, SyllabusPlan };
 
             // Case-insensitive; null when it isn't one of them
             public static string? Normalize(string? value)

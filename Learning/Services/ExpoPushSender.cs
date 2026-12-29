@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using LearningBackendAPI.Utils;
 
 namespace LearningBackendAPI.Services
 {
@@ -17,6 +18,8 @@ namespace LearningBackendAPI.Services
 
         public async Task<PushSendResult> SendAsync(IReadOnlyList<string> tokens, PushMessage message, CancellationToken cancellationToken = default)
         {
+            // Every push goes through here: what the admin wrote in the editor is HTML, which a phone would show as it is
+            message = message with { Title = PlainText.From(message.Title), Body = PlainText.From(message.Body) };
             var expoTokens = tokens.Where(ExpoPushSender.IsExpoToken).ToList();
             if (expoTokens.Count == 0)
             {

@@ -3,7 +3,7 @@ using LearningBackendAPI.Utils;
 
 namespace LearningBackendAPI.Services
 {
-    // The "(New)" badge on study materials, videos, question papers, syllabus materials and quizzes. Each student has their own
+    // The "(New)" badge on study materials, videos, question papers, syllabus materials, quizzes, books, batches and syllabus wise plans. Each student has their own
     // read state: an item is New for a student until that student opens it, whoever else has opened it.
     public interface IContentViewService
     {
@@ -31,6 +31,8 @@ namespace LearningBackendAPI.Services
         private readonly ISyllabusMaterialRepository _syllabusMaterialRepository;
         private readonly IQuizRepository _quizRepository;
         private readonly IBookStallRepository _bookStallRepository;
+        private readonly IBatchRepository _batchRepository;
+        private readonly ISyllabusWiseRepository _syllabusWiseRepository;
         private readonly ILogger<ContentViewService> _logger;
         private readonly int _windowDays;
 
@@ -42,6 +44,8 @@ namespace LearningBackendAPI.Services
             ISyllabusMaterialRepository syllabusMaterialRepository,
             IQuizRepository quizRepository,
             IBookStallRepository bookStallRepository,
+            IBatchRepository batchRepository,
+            ISyllabusWiseRepository syllabusWiseRepository,
             IConfiguration configuration,
             ILogger<ContentViewService> logger)
         {
@@ -52,6 +56,8 @@ namespace LearningBackendAPI.Services
             _syllabusMaterialRepository = syllabusMaterialRepository;
             _quizRepository = quizRepository;
             _bookStallRepository = bookStallRepository;
+            _batchRepository = batchRepository;
+            _syllabusWiseRepository = syllabusWiseRepository;
             _logger = logger;
             _windowDays = configuration.GetValue("NewContent:WindowDays", DefaultWindowDays);
         }
@@ -106,6 +112,8 @@ namespace LearningBackendAPI.Services
             Constants.ContentTypes.SyllabusMaterial => await _syllabusMaterialRepository.GetByIdAsync(id) != null,
             Constants.ContentTypes.Quiz => await _quizRepository.GetByIdAsync(id) != null,
             Constants.ContentTypes.BookStall => await _bookStallRepository.GetBookByIdAsync(id) != null,
+            Constants.ContentTypes.Batch => await _batchRepository.GetByIdAsync(id) != null,
+            Constants.ContentTypes.SyllabusPlan => await _syllabusWiseRepository.GetPlanByIdAsync(id) != null,
             _ => false
         };
     }

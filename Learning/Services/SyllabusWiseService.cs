@@ -128,6 +128,22 @@ namespace LearningBackendAPI.Services
                 throw;
             }
             await FillFolderNameAsync(plan);
+
+            plan.SendPush = request.SendPush == true;
+            plan.PushStatus = Constants.PushStatuses.None;
+            if (request.SendPush == true)
+            {
+                // No planId in the data: the app opens My Courses for it, and a new plan is not bought yet
+                (plan.PushStatus, plan.PushMessage) = await _pushNotifier.SendAsync(null, "New syllabus wise plan available",
+                    $"{plan.Title} is now available. Open the app to see the details.",
+                    new Dictionary<string, string>
+                    {
+                        ["type"] = "newSyllabusPlan",
+                        ["contentType"] = Constants.ContentTypes.SyllabusPlan,
+                        ["contentId"] = plan.Id,
+                        ["moduleName"] = Constants.AppModules.SyllabusWise
+                    });
+            }
             return plan;
         }
 

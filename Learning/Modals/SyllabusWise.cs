@@ -54,6 +54,25 @@ namespace LearningBackendAPI.Models
 
         [BsonElement("updatedAt")]
         public DateTime? UpdatedAt { get; set; }
+
+        // Students only, filled on read (not stored): true until this student opens it (the "(New)" badge). Left out for admins.
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? IsNew { get; set; }
+
+        // Only filled in the response of create (not stored): whether sendPush was true, and how the push went - None (not sent),
+        // Sent, PartiallyFailed or Failed with pushMessage saying why
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? SendPush { get; set; }
+
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? PushStatus { get; set; }
+
+        [BsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? PushMessage { get; set; }
     }
 
     // A student's payment for a plan. One record per student and plan - sending it again updates it.

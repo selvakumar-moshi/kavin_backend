@@ -18,6 +18,8 @@ namespace LearningBackendAPI.DTOs
         public IFormFile? File { get; set; }
         // Update only: true removes the current file (ignored when a new File is sent)
         public bool? RemoveFile { get; set; }
+        // Create only: true pushes "new syllabus wise plan" to every student. Left out means no push
+        public bool? SendPush { get; set; }
     }
 
     // POST /api/SyllabusWise/payment (multipart/form-data) - the student uploads the screenshot of their payment.

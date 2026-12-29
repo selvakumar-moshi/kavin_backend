@@ -21,24 +21,35 @@ namespace LearningBackendAPI.Controllers
         private const int MaxPlanRequestSize = 30 * 1024 * 1024;
 
         private readonly ISyllabusWiseService _service;
+        private readonly IContentViewService _contentViewService;
 
-        public SyllabusWiseController(ISyllabusWiseService service, ResponseHelper responseHelper) : base(responseHelper)
+        public SyllabusWiseController(ISyllabusWiseService service, IContentViewService contentViewService, ResponseHelper responseHelper) : base(responseHelper)
         {
             _service = service;
+            _contentViewService = contentViewService;
         }
 
         private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-        /// <summary>Every plan - students use it to show what they are paying for.</summary>
+        /// <summary>Every plan - students use it to show what they are paying for, and get isNew on each plan.</summary>
         [HttpGet]
         public Task<IActionResult> GetPlans() => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.GetPlansAsync(), "Plans retrieved successfully")));
+        {
+            var plans = await _service.GetPlansAsync();
+            if (User.FindFirstValue(ClaimTypes.Role) != Constants.Roles.Admin)
+            {
+                await _contentViewService.ApplyIsNewAsync(CurrentUserId, Constants.ContentTypes.SyllabusPlan, plans,
+                    p => p.Id, p => p.CreatedAt, (p, isNew) => p.IsNew = isNew);
+            }
+            return Ok(_responseHelper.Success(plans, "Plans retrieved successfully"));
+        });
 
         [HttpGet("{id}")]
         public Task<IActionResult> GetPlan(string id) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.GetPlanAsync(id), "Plan retrieved successfully")));
 
-        /// <summary>Body: { title, description?, amount } (Admin only)</summary>
+        /// <summary>Form data: title, description?, amount, folderId?, image?, file?, sendPush? (true pushes the new plan to every student;
+        /// the response shows sendPush, pushStatus and pushMessage) (Admin only)</summary>
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
         [Consumes("multipart/form-data")]
