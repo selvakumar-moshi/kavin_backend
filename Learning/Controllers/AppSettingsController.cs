@@ -24,6 +24,7 @@ namespace LearningBackendAPI.Controllers
         /// </summary>
         [HttpGet]
         [AllowAnonymous]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // a saved change must show at once
         public async Task<IActionResult> Get()
         {
             return Ok(_responseHelper.Success(await _service.GetAsync(), "App settings retrieved successfully"));
