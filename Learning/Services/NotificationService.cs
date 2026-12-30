@@ -787,6 +787,13 @@ namespace LearningBackendAPI.Services
             }).ToList();
         }
 
+        // The bell lists everything except a Flash Notification that was never pushed: that one only moves past on its own page. A push that
+        // reached no device counts as well, so a student whose phone missed it still finds it. A type that isn't known is an old Flash.
+        private static bool IsInBell(Notification n)
+            => Constants.NotificationTypes.Normalize(n.NotificationType) is not (null or Constants.NotificationTypes.Flash)
+                || n.PushSentAt != null
+                || n.PushStatus is Constants.PushStatuses.Sending or Constants.PushStatuses.Failed;
+
         // Students get the content, not the admin-side targeting and delivery details
         private static void HidePushDetails(Notification n)
         {
@@ -829,9 +836,8 @@ namespace LearningBackendAPI.Services
                     .ToList();
                 if (bell)
                 {
-                    // A type that isn't known is an old Flash Notification
                     notifications = notifications
-                        .Where(n => Constants.NotificationTypes.Normalize(n.NotificationType) is not (null or Constants.NotificationTypes.Flash)
+                        .Where(n => IsInBell(n)
                             && n.ClearedBy?.Contains(viewerUserId ?? "") != true)
                         .ToList();
                 }

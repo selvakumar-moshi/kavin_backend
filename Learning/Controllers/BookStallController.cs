@@ -52,7 +52,7 @@ namespace LearningBackendAPI.Controllers
 
         /// <summary>
         /// Admin. Form data: title, description?, bookStallType (Free | Paid | Sale), amount (Paid / Sale), folderId?, subFolderId?,
-        /// image?, file (PDF; required for Free / Paid), moduleName?, sendPush?; Paid / Sale: sampleFrontImage?, insideBookImage (up to 10)
+        /// image?, file (PDF; required for Free / Paid), sendPush?; Paid / Sale: sampleFrontImage?, insideBookImage (up to 10)
         /// </summary>
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using LearningBackendAPI.DTOs;
 using LearningBackendAPI.Models;
 using LearningBackendAPI.Repositories;
@@ -14,6 +15,7 @@ namespace LearningBackendAPI.Services
         private readonly IEnrollmentRepository _enrollmentRepository;
         private readonly IExcelExportService _excelExportService;
         private readonly IPushNotifier _pushNotifier;
+        private readonly TimeZoneInfo _timeZone;
 
         private const int MaxAccessMonths = 120;
         private const long MaxScreenshotSizeInBytes = 5 * 1024 * 1024; // 5 MB
@@ -27,8 +29,10 @@ namespace LearningBackendAPI.Services
             IFileStorageService fileStorageService,
             IEnrollmentRepository enrollmentRepository,
             IExcelExportService excelExportService,
-            IPushNotifier pushNotifier)
+            IPushNotifier pushNotifier,
+            IConfiguration configuration)
         {
+            _timeZone = ScheduleHelper.ResolveTimeZone(configuration["LiveClass:TimeZone"]);
             _pushNotifier = pushNotifier;
             _excelExportService = excelExportService;
             _enrollmentRepository = enrollmentRepository;
@@ -52,13 +56,23 @@ namespace LearningBackendAPI.Services
             foreach (var plan in plans)
             {
                 plan.FolderName = plan.FolderId != null && names.TryGetValue(plan.FolderId, out var name) ? name : null;
+                plan.IsClosed = IsClosed(plan);
             }
             return plans;
         }
 
+        // validTo itself is still open, on the institute's calendar
+        private bool IsClosed(SyllabusWisePlan plan) => plan.ValidTo != null && string.CompareOrdinal(
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _timeZone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), plan.ValidTo) > 0;
+
         // Whether the student may still see the plan. One they joined shows their own joining date and the end of their access.
-        private static bool IsOpenFor(SyllabusWisePlan plan, SyllabusWisePayment? payment)
+        // After validTo only students who already have a payment for it (also one the admin hasn't verified yet) keep it.
+        private bool IsOpenFor(SyllabusWisePlan plan, SyllabusWisePayment? payment)
         {
+            if (payment == null && IsClosed(plan))
+            {
+                return false;
+            }
             plan.JoinedAt = payment?.JoinedAt;
             if (payment?.ExpireAt != null)
             {
@@ -86,8 +100,21 @@ namespace LearningBackendAPI.Services
             }
         }
 
+        private static string? ParseDay(string? value) => string.IsNullOrWhiteSpace(value)
+            ? null
+            : ScheduleHelper.ParseDate(value).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        private static void EnsureValidDates(string? from, string? to)
+        {
+            if (from != null && to != null && string.CompareOrdinal(to, from) < 0)
+            {
+                throw new InvalidOperationException("To date can't be earlier than the from date");
+            }
+        }
+
         private async Task FillDetailsAsync(SyllabusWisePlan plan)
         {
+            plan.IsClosed = IsClosed(plan);
             var names = await _folderService.GetNodeNamesAsync(new[] { plan.FolderId });
             plan.FolderName = plan.FolderId != null && names.TryGetValue(plan.FolderId, out var name) ? name : null;
         }
@@ -118,6 +145,8 @@ namespace LearningBackendAPI.Services
                 throw new InvalidOperationException("Amount is required and can't be negative");
             }
             EnsureValidAccessMonths(request.AccessMonths);
+            var (validFrom, validTo) = (ParseDay(request.ValidFrom), ParseDay(request.ValidTo));
+            EnsureValidDates(validFrom, validTo);
 
             var folderId = await ResolveFolderIdAsync(request.FolderId);
             ValidatePlanImage(request.Image);
@@ -128,7 +157,9 @@ namespace LearningBackendAPI.Services
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 Amount = request.Amount.Value,
                 FolderId = folderId,
-                AccessMonths = request.AccessMonths
+                AccessMonths = request.AccessMonths,
+                ValidFrom = validFrom,
+                ValidTo = validTo
             };
             if (request.Image != null)
             {
@@ -162,7 +193,11 @@ namespace LearningBackendAPI.Services
 
             plan.SendPush = request.SendPush == true;
             plan.PushStatus = Constants.PushStatuses.None;
-            if (request.SendPush == true)
+            if (request.SendPush == true && plan.IsClosed)
+            {
+                plan.PushMessage = "Not sent - the To Date has already passed, so new students can't see this plan";
+            }
+            else if (request.SendPush == true)
             {
                 // No planId in the data: the app opens My Courses for it, and a new plan is not bought yet
                 (plan.PushStatus, plan.PushMessage) = await _pushNotifier.SendAsync(null, "New syllabus wise plan available",
@@ -214,6 +249,9 @@ namespace LearningBackendAPI.Services
                 plan.AccessMonths = request.AccessMonths;
                 plan.ExpireAt = null;
             }
+            if (request.ValidFrom != null) plan.ValidFrom = ParseDay(request.ValidFrom);
+            if (request.ValidTo != null) plan.ValidTo = ParseDay(request.ValidTo);
+            EnsureValidDates(plan.ValidFrom, plan.ValidTo);
 
             ValidatePlanImage(request.Image);
             ValidatePlanFile(request.File);
@@ -371,6 +409,10 @@ namespace LearningBackendAPI.Services
             if (plan.IsExpired)
             {
                 throw new InvalidOperationException(Constants.Messages.SyllabusPlanExpired);
+            }
+            if (payment == null && IsClosed(plan))
+            {
+                throw new InvalidOperationException(Constants.Messages.SyllabusPlanClosed);
             }
             // The fee is fixed once the first payment is in (a later plan price change doesn't move the goalposts)
             if (payment != null && payment.Payments.Count > 0 && payment.Amount > 0 && payment.Amount - payment.PaidAmount <= 0)

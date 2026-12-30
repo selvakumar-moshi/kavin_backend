@@ -79,10 +79,6 @@ namespace LearningBackendAPI.Models
         [BsonElement("subFolderId")]
         public string? SubFolderId { get; set; }
 
-        // Shown first in the push body, as for the other content
-        [BsonElement("moduleName")]
-        public string? ModuleName { get; set; }
-
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 

@@ -71,7 +71,6 @@ namespace LearningBackendAPI.Services
 
             var studyMaterial = new StudyMaterial
             {
-                ModuleName = ContentPushService.CleanModuleName(request.ModuleName),
                 Title = request.Title.Trim(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? "" : request.Description.Trim(),
                 CourseId = request.CourseId,
@@ -226,7 +225,6 @@ namespace LearningBackendAPI.Services
             }
 
             existing.UpdatedAt = DateTime.UtcNow;
-            if (request.ModuleName != null) existing.ModuleName = ContentPushService.CleanModuleName(request.ModuleName);
             await _studyMaterialRepository.UpdateAsync(id, existing);
             return existing;
         }

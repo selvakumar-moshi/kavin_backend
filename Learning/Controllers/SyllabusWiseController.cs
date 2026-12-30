@@ -33,7 +33,7 @@ namespace LearningBackendAPI.Controllers
         private bool IsAdmin => User.FindFirstValue(ClaimTypes.Role) == Constants.Roles.Admin;
 
         /// <summary>Every plan, with accessMonths (how long each student can use it from the day they join). Students use it to show
-        /// what they are paying for: they get isNew on each plan, joinedAt and expireAt = their own joining date and the end of their access once they joined, and no plan whose access has ended.</summary>
+        /// what they are paying for: they get isNew on each plan, joinedAt and expireAt = their own joining date and the end of their access once they joined, and no plan whose access has ended or, unless they already have a payment for it, whose validTo has passed.</summary>
         [HttpGet]
         public Task<IActionResult> GetPlans() => HandleAsync(async () =>
         {
@@ -50,7 +50,7 @@ namespace LearningBackendAPI.Controllers
         public Task<IActionResult> GetPlan(string id) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.GetPlanAsync(id, IsAdmin ? null : CurrentUserId), "Plan retrieved successfully")));
 
-        /// <summary>Form data: title, description?, amount, accessMonths (e.g. 3: each student's access ends 3 months after they join), folderId?, image?, file?, sendPush? (true pushes the new plan to every student;
+        /// <summary>Form data: title, description?, amount, accessMonths (e.g. 3: each student's access ends 3 months after they join), validFrom?, validTo? (yyyy-MM-dd: the last day a new student can see and buy it), folderId?, image?, file?, sendPush? (true pushes the new plan to every student;
         /// the response shows sendPush, pushStatus and pushMessage) (Admin only)</summary>
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
@@ -60,7 +60,7 @@ namespace LearningBackendAPI.Controllers
         public Task<IActionResult> CreatePlan([FromForm] SyllabusWisePlanRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.CreatePlanAsync(request), "Plan created successfully")));
 
-        /// <summary>Form data: title?, description?, amount?, accessMonths?, folderId?, image?, removeImage?, file? (PDF, max 20 MB), removeFile? -
+        /// <summary>Form data: title?, description?, amount?, accessMonths?, validFrom?, validTo? ("" clears a date), folderId?, image?, removeImage?, file? (PDF, max 20 MB), removeFile? -
         /// only what is sent changes (Admin only)</summary>
         [HttpPut("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]

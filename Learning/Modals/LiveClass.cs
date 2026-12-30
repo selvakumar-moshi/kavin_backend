@@ -6,10 +6,6 @@ namespace LearningBackendAPI.Models
     [BsonIgnoreExtraElements]
     public class LiveClass : LearningBackendAPI.Services.IContentPushResult
     {
-        // Module the mobile app opens when the push is tapped (free text, as the app's module routing expects). Kept until changed.
-        [BsonElement("moduleName")]
-        public string? ModuleName { get; set; }
-
         // Only in the create / update response (not stored): whether sendPush was true and how the push went
         [BsonIgnore]
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

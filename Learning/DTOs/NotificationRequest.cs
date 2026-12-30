@@ -5,7 +5,7 @@ namespace LearningBackendAPI.DTOs
         // Every field is optional. For an "Agency Notification" the logo is the File, and must be an image.
         // NotificationType: "Flash Notification" (default), "Job Notification", "Agency Notification" or "System Notification". An Agency
         // Notification has no dates and always goes to everyone. A System Notification works like Flash (audience, pushStartDate /
-        // pushEndDate) but is filed as System, so the app shows it in the bell.
+        // pushEndDate) but is filed as System, so the app shows it in the bell, pushed or not.
         public string? NotificationType { get; set; }
         public string? Title { get; set; }
         public string? Description { get; set; }

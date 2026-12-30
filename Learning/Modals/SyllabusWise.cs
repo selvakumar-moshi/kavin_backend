@@ -53,6 +53,18 @@ namespace LearningBackendAPI.Models
         [BsonElement("accessMonths")]
         public int? AccessMonths { get; set; }
 
+        // Optional calendar days, "yyyy-MM-dd". validTo is the last day a new student can see and buy the plan; without it there is no
+        // last day. It never shortens the access of a student who joined. validFrom is only kept for the admin's form.
+        [BsonElement("validFrom")]
+        public string? ValidFrom { get; set; }
+
+        [BsonElement("validTo")]
+        public string? ValidTo { get; set; }
+
+        // Filled on read (not stored): validTo has passed
+        [BsonIgnore]
+        public bool IsClosed { get; set; }
+
         // Saved only on plans from before accessMonths existed: one fixed end for every student, until the admin sets accessMonths.
         // For a student who joined, it is filled on read with the end of their own access.
         [BsonElement("expireAt")]

@@ -48,7 +48,6 @@ namespace LearningBackendAPI.Services
 
             var liveClass = new LiveClass
             {
-                ModuleName = ContentPushService.CleanModuleName(request.ModuleName),
                 Title = request.Title.Trim(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 LiveClassesType = type,
@@ -160,7 +159,6 @@ namespace LearningBackendAPI.Services
             // Rescheduling brings an Expired class back to Not Started / Online automatically
             existing.Status = Resolve(existing);
             existing.UpdatedAt = DateTime.UtcNow;
-            if (request.ModuleName != null) existing.ModuleName = ContentPushService.CleanModuleName(request.ModuleName);
             await _repository.UpdateAsync(id, existing);
             return existing;
         }

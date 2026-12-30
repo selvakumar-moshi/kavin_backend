@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using LearningBackendAPI.Models;
 
 namespace LearningBackendAPI.DTOs
@@ -20,6 +21,11 @@ namespace LearningBackendAPI.DTOs
         public bool? RemoveFile { get; set; }
         // How many months each student can use the plan, counted from their own joining date (e.g. 3 or 6). Required on create
         public int? AccessMonths { get; set; }
+        // Optional, "yyyy-MM-dd": after validTo new students no longer see or buy the plan. On update, send "" to clear them
+        [DisplayFormat(ConvertEmptyStringToNull = false)]
+        public string? ValidFrom { get; set; }
+        [DisplayFormat(ConvertEmptyStringToNull = false)]
+        public string? ValidTo { get; set; }
         // Create only: true pushes "new syllabus wise plan" to every student. Left out means no push
         public bool? SendPush { get; set; }
     }

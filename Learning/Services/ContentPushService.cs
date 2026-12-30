@@ -4,10 +4,9 @@ using LearningBackendAPI.Utils;
 namespace LearningBackendAPI.Services
 {
     // Content saved from the admin panel that can announce itself with a push: study / video material, question paper, live class,
-    // syllabus material and quiz. ModuleName is stored; the other three only fill the create / update response.
+    // syllabus material, quiz and book. These only fill the create / update response.
     public interface IContentPushResult
     {
-        string? ModuleName { get; set; }
         bool? SendPush { get; set; }
         string? PushStatus { get; set; }
         string? PushMessage { get; set; }
@@ -22,7 +21,6 @@ namespace LearningBackendAPI.Services
         public string Label { get; set; } = "";
         public string ContentId { get; set; } = "";
         public string Title { get; set; } = "";
-        public string? ModuleName { get; set; }
         public string? CourseId { get; set; }
         public string? BatchId { get; set; }
         public string? FolderId { get; set; }
@@ -38,18 +36,18 @@ namespace LearningBackendAPI.Services
     public static class ContentPushTargets
     {
         public static ContentPushTarget For(Models.StudyMaterial m) => Course(Constants.ContentTypes.StudyMaterial, "Study Material",
-            m.Id, m.Title, m.ModuleName, m.CourseId, m.BatchId, new() { ["fileName"] = m.PdfFileName });
+            m.Id, m.Title, m.CourseId, m.BatchId, new() { ["fileName"] = m.PdfFileName });
 
         public static ContentPushTarget For(Models.VideoMaterial m) => Course(Constants.ContentTypes.VideoMaterial, "Video Material",
-            m.Id, m.Title, m.ModuleName, m.CourseId, m.BatchId);
+            m.Id, m.Title, m.CourseId, m.BatchId);
 
         public static ContentPushTarget For(Models.QuestionPaper m) => Course(Constants.ContentTypes.QuestionPaper, "Question Paper",
-            m.Id, m.Title, m.ModuleName, m.CourseId, m.BatchId, new() { ["fileName"] = m.PdfFileName });
+            m.Id, m.Title, m.CourseId, m.BatchId, new() { ["fileName"] = m.PdfFileName });
 
         // A Free live class may have no course: then every student gets it
         public static ContentPushTarget For(Models.LiveClass m)
         {
-            var target = Course("liveClass", "Live Class", m.Id, m.Title, m.ModuleName, m.CourseId, m.BatchId);
+            var target = Course("liveClass", "Live Class", m.Id, m.Title, m.CourseId, m.BatchId);
             target.OpenToAll = m.LiveClassesType == Constants.MaterialAccess.Free;
             return target;
         }
@@ -60,7 +58,6 @@ namespace LearningBackendAPI.Services
             Label = "Syllabus Material",
             ContentId = m.Id,
             Title = m.Title,
-            ModuleName = m.ModuleName,
             FolderId = m.FolderId,
             SubFolderId = m.SubFolderId,
             SyllabusWise = true,
@@ -75,7 +72,6 @@ namespace LearningBackendAPI.Services
             Label = "Book",
             ContentId = b.Id,
             Title = b.Title,
-            ModuleName = b.ModuleName,
             FolderId = b.FolderId,
             SubFolderId = b.SubFolderId,
             OpenToAll = true,
@@ -89,7 +85,6 @@ namespace LearningBackendAPI.Services
             Label = "Quiz",
             ContentId = q.Id,
             Title = q.Title,
-            ModuleName = q.ModuleName,
             CourseId = q.CourseId,
             BatchId = q.BatchId,
             FolderId = q.FolderId,
@@ -99,14 +94,13 @@ namespace LearningBackendAPI.Services
             Extra = new() { ["quizType"] = q.QuizType ?? "" }
         };
 
-        private static ContentPushTarget Course(string type, string label, string id, string title, string? module, string? courseId,
+        private static ContentPushTarget Course(string type, string label, string id, string title, string? courseId,
             string? batchId, Dictionary<string, string>? extra = null) => new()
         {
             ContentType = type,
             Label = label,
             ContentId = id,
             Title = title,
-            ModuleName = module,
             CourseId = courseId,
             BatchId = batchId,
             Extra = extra
@@ -125,7 +119,7 @@ namespace LearningBackendAPI.Services
     public class ContentPushService : IContentPushService
     {
         // Separator between the levels of the path in the push body / notification description
-        private const string Arrow = "/";
+        private const string Arrow = " -> ";
 
         private readonly ICourseRepository _courseRepository;
         private readonly IBatchRepository _batchRepository;
@@ -146,9 +140,6 @@ namespace LearningBackendAPI.Services
             _pushNotifier = pushNotifier;
             _logger = logger;
         }
-
-        // "" or spaces = no module name
-        public static string? CleanModuleName(string? value) => Constants.AppModules.Clean(value);
 
         public async Task SendIfRequestedAsync(IContentPushResult item, ContentPushTarget target, bool? sendPush, bool isUpdate)
         {
@@ -174,8 +165,8 @@ namespace LearningBackendAPI.Services
                     ["title"] = target.Title
                 };
                 var course = string.IsNullOrWhiteSpace(target.CourseId) ? null : await _courseRepository.GetByIdAsync(target.CourseId);
-                // Saved without a module: the one this kind of content belongs to, so the app always knows which card it is under
-                var module = target.ModuleName ?? Constants.AppModules.For(target.ContentType, target.Extra?.GetValueOrDefault("quizType"), course?.IsFree);
+                // The module this kind of content belongs to, so the app always knows which card it is under
+                var module = Constants.AppModules.For(target.ContentType, target.Extra?.GetValueOrDefault("quizType"), course?.IsFree);
                 var path = new List<string?> { module };
                 Add(data, "moduleName", module);
 

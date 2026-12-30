@@ -30,8 +30,6 @@ namespace LearningBackendAPI.DTOs
         public List<string>? RemoveInsideBookImages { get; set; }
         public bool? RemoveAllInsideBookImages { get; set; }
 
-        // Module name shown first in the push body (optional). Update: "" clears it
-        public string? ModuleName { get; set; }
         // true sends a push to every student: "New Book Added" on create, "Book Updated" on update
         public bool? SendPush { get; set; }
     }

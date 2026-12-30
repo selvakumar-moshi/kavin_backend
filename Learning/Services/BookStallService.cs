@@ -79,8 +79,7 @@ namespace LearningBackendAPI.Services
             {
                 Title = request.Title?.Trim() ?? string.Empty,
                 Description = Clean(request.Description),
-                BookStallType = type,
-                ModuleName = ContentPushService.CleanModuleName(request.ModuleName)
+                BookStallType = type
             };
             await ApplyCommonAsync(book, request, isCreate: true);
 
@@ -114,10 +113,6 @@ namespace LearningBackendAPI.Services
             if (request.Description != null)
             {
                 book.Description = Clean(request.Description);
-            }
-            if (request.ModuleName != null)
-            {
-                book.ModuleName = ContentPushService.CleanModuleName(request.ModuleName);
             }
             if (!string.IsNullOrWhiteSpace(request.BookStallType))
             {

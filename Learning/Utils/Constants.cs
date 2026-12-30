@@ -50,6 +50,7 @@
             public const string BatchCourseMismatch = "Selected batch does not belong to the selected course";
             public const string BatchExpired = "Selected batch has already ended";
             public const string SyllabusPlanExpired = "This syllabus wise course has expired";
+            public const string SyllabusPlanClosed = "This syllabus wise course is closed for new students";
             public const string SyllabusAccessEnded = "Your access to this syllabus wise course has ended - please contact the admin to renew it";
             public const string EnrollmentDropped = "Your enrollment for this batch was dropped - please contact the admin to rejoin";
             public const string BatchAlreadyEnrolled = "You are already enrolled in this batch";
@@ -130,7 +131,7 @@
 
             // The notificationType on pushes the system sends itself (course / batch / enrollment / syllabus payment), which the app
             // lists in the bell. Admins can also create one (e.g. "new quiz added"): it then works like a Flash Notification - same
-            // audience and push window - but is filed as System, so it lands in the bell.
+            // audience and push window - but is filed as System, so it lands in the bell even without a push.
             public const string System = "System Notification";
 
             public const string InvalidTypeMessage = "Notification type must be \"Flash Notification\", \"Job Notification\", \"Agency Notification\" or \"System Notification\"";
@@ -171,7 +172,7 @@
         }
 
         // Content that shows a "(New)" badge to a student until they open it (see ContentView)
-        // The modules an admin can pick (moduleName). The admin panel's APP_MODULE_OPTIONS and the mobile app's open-content.ts use the
+        // The modules an admin can pick for a notification (moduleName). The admin panel's APP_MODULE_OPTIONS and the mobile app's open-content.ts use the
         // same values, and the app opens the module's card from them. Other text is still accepted: modules can also be set up by hand.
         public static class AppModules
         {
@@ -198,7 +199,7 @@
                 return All.FirstOrDefault(m => Key(m) == Key(value)) ?? value.Trim();
             }
 
-            // The module of content that was saved without one. isFree is about its course; null = no course.
+            // The module a kind of content belongs to. isFree is about its course; null = no course.
             public static string? For(string contentType, string? quizType, bool? isFree) => contentType switch
             {
                 ContentTypes.SyllabusMaterial => SyllabusWise,
