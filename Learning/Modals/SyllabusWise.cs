@@ -49,13 +49,6 @@ namespace LearningBackendAPI.Models
         [System.Text.Json.Serialization.JsonIgnore]
         public string? FileKey { get; set; }
 
-        // Admission period (calendar days, both included): only then can a student join. Plans saved before these existed have none and stay open
-        [BsonElement("batchFrom")]
-        public DateTime? BatchFrom { get; set; }
-
-        [BsonElement("batchTo")]
-        public DateTime? BatchTo { get; set; }
-
         // How many months a student can use the plan, counted from the day they join. Without it their access never ends
         [BsonElement("accessMonths")]
         public int? AccessMonths { get; set; }
@@ -68,9 +61,10 @@ namespace LearningBackendAPI.Models
         [BsonIgnore]
         public bool IsExpired => ExpireAt.HasValue && DateTime.UtcNow >= ExpireAt.Value;
 
-        // Filled on read (not stored): whether a student can join today, in the institute's time zone
+        // Filled on read (not stored) for a student who joined: the day their access started
         [BsonIgnore]
-        public bool IsAdmissionOpen { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? JoinedAt { get; set; }
 
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
@@ -217,20 +211,22 @@ namespace LearningBackendAPI.Models
         [BsonIgnore]
         public bool IsExpired => ExpireAt.HasValue && DateTime.UtcNow >= ExpireAt.Value;
 
-        // The student joins when the payment is verified (nothing is open before that): the same day and time, months later, on the
-        // institute's calendar. A payment without its own months (joined before they existed) uses those of the plan.
+        // The joining date, captured when the payment is verified: nothing is open before that. Empty until then
+        [BsonIgnore]
+        public DateTime? JoinedAt => PaymentStatus == LearningBackendAPI.Utils.Constants.PaymentStatuses.Verified
+            ? DateTime.SpecifyKind(VerifiedAt ?? CreatedAt, DateTimeKind.Utc)
+            : null;
+
+        // The joining date plus the months: the same day and time, on the institute's calendar. A payment without its own months (joined before they existed) uses those of the plan.
         public DateTime? AccessEnd(int? planMonths, DateTime? planExpireAt, TimeZoneInfo zone)
         {
             if ((AccessMonths ?? planMonths) is not int months)
             {
                 return planExpireAt;
             }
-            if (PaymentStatus != LearningBackendAPI.Utils.Constants.PaymentStatuses.Verified)
-            {
-                return null;
-            }
-            var joined = DateTime.SpecifyKind(VerifiedAt ?? CreatedAt, DateTimeKind.Utc);
-            return TimeZoneInfo.ConvertTimeToUtc(TimeZoneInfo.ConvertTimeFromUtc(joined, zone).AddMonths(months), zone);
+            return JoinedAt is DateTime joined
+                ? TimeZoneInfo.ConvertTimeToUtc(TimeZoneInfo.ConvertTimeFromUtc(joined, zone).AddMonths(months), zone)
+                : null;
         }
 
         [BsonElement("paymentStatus")]

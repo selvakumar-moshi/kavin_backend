@@ -26,10 +26,10 @@ namespace LearningBackendAPI.Services
         }
 
         // A time without an offset is taken as UTC, so the stored value doesn't depend on the server's time zone
-        internal static DateTime ToUtc(DateTime value)
+        private static DateTime ToUtc(DateTime value)
             => value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
 
-        internal static void EnsureValidExpireAt(DateTime? expireAt, DateTime batchFrom)
+        private static void EnsureValidExpireAt(DateTime? expireAt, DateTime batchFrom)
         {
             if (expireAt.HasValue && expireAt.Value <= batchFrom.Date)
             {

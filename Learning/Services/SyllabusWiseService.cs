@@ -14,8 +14,6 @@ namespace LearningBackendAPI.Services
         private readonly IEnrollmentRepository _enrollmentRepository;
         private readonly IExcelExportService _excelExportService;
         private readonly IPushNotifier _pushNotifier;
-        // The institute's time zone (LiveClass:TimeZone): the admission days start and end in it
-        private readonly TimeZoneInfo _timeZone;
 
         private const int MaxAccessMonths = 120;
         private const long MaxScreenshotSizeInBytes = 5 * 1024 * 1024; // 5 MB
@@ -29,10 +27,8 @@ namespace LearningBackendAPI.Services
             IFileStorageService fileStorageService,
             IEnrollmentRepository enrollmentRepository,
             IExcelExportService excelExportService,
-            IPushNotifier pushNotifier,
-            IConfiguration configuration)
+            IPushNotifier pushNotifier)
         {
-            _timeZone = ScheduleHelper.ResolveTimeZone(configuration["LiveClass:TimeZone"]);
             _pushNotifier = pushNotifier;
             _excelExportService = excelExportService;
             _enrollmentRepository = enrollmentRepository;
@@ -56,14 +52,14 @@ namespace LearningBackendAPI.Services
             foreach (var plan in plans)
             {
                 plan.FolderName = plan.FolderId != null && names.TryGetValue(plan.FolderId, out var name) ? name : null;
-                plan.IsAdmissionOpen = AdmissionProblem(plan) == null;
             }
             return plans;
         }
 
-        // Whether the student may still see the plan. One they joined shows the end of their own access.
+        // Whether the student may still see the plan. One they joined shows their own joining date and the end of their access.
         private static bool IsOpenFor(SyllabusWisePlan plan, SyllabusWisePayment? payment)
         {
+            plan.JoinedAt = payment?.JoinedAt;
             if (payment?.ExpireAt != null)
             {
                 plan.ExpireAt = payment.ExpireAt;
@@ -82,36 +78,16 @@ namespace LearningBackendAPI.Services
             return plan;
         }
 
-        // Why a student can't join the plan today; null = they can
-        private string? AdmissionProblem(SyllabusWisePlan plan)
+        private static void EnsureValidAccessMonths(int? months)
         {
-            var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _timeZone).Date;
-            return plan.IsExpired ? Constants.Messages.SyllabusPlanExpired
-                : plan.BatchFrom?.Date > today ? Constants.Messages.SyllabusAdmissionNotStarted
-                : plan.BatchTo?.Date < today ? Constants.Messages.SyllabusAdmissionClosed
-                : null;
-        }
-
-        // The dates follow the same rules as a batch
-        private static void EnsureValidDates(SyllabusWisePlan plan)
-        {
-            if (plan.AccessMonths is < 1 or > MaxAccessMonths)
+            if (months is null or < 1 or > MaxAccessMonths)
             {
-                throw new InvalidOperationException($"Access duration must be from 1 to {MaxAccessMonths} months");
-            }
-            if (plan.BatchFrom > plan.BatchTo)
-            {
-                throw new InvalidOperationException(Constants.Messages.BatchDateRangeInvalid);
-            }
-            if (plan.BatchFrom.HasValue)
-            {
-                BatchService.EnsureValidExpireAt(plan.ExpireAt, plan.BatchFrom.Value);
+                throw new InvalidOperationException($"Access duration is required and must be from 1 to {MaxAccessMonths} months");
             }
         }
 
         private async Task FillDetailsAsync(SyllabusWisePlan plan)
         {
-            plan.IsAdmissionOpen = AdmissionProblem(plan) == null;
             var names = await _folderService.GetNodeNamesAsync(new[] { plan.FolderId });
             plan.FolderName = plan.FolderId != null && names.TryGetValue(plan.FolderId, out var name) ? name : null;
         }
@@ -141,10 +117,7 @@ namespace LearningBackendAPI.Services
             {
                 throw new InvalidOperationException("Amount is required and can't be negative");
             }
-            if (request.BatchFrom == null || request.BatchTo == null)
-            {
-                throw new InvalidOperationException("Batch start and end dates are required");
-            }
+            EnsureValidAccessMonths(request.AccessMonths);
 
             var folderId = await ResolveFolderIdAsync(request.FolderId);
             ValidatePlanImage(request.Image);
@@ -155,11 +128,8 @@ namespace LearningBackendAPI.Services
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 Amount = request.Amount.Value,
                 FolderId = folderId,
-                BatchFrom = BatchService.ToUtc(request.BatchFrom.Value).Date,
-                BatchTo = BatchService.ToUtc(request.BatchTo.Value).Date,
                 AccessMonths = request.AccessMonths
             };
-            EnsureValidDates(newPlan);
             if (request.Image != null)
             {
                 (newPlan.ImageUrl, newPlan.ImageKey) = await UploadPlanImageAsync(request.Image);
@@ -237,21 +207,13 @@ namespace LearningBackendAPI.Services
             {
                 plan.FolderId = await ResolveFolderIdAsync(request.FolderId);
             }
-            if (request.BatchFrom.HasValue)
-            {
-                plan.BatchFrom = BatchService.ToUtc(request.BatchFrom.Value).Date;
-            }
-            if (request.BatchTo.HasValue)
-            {
-                plan.BatchTo = BatchService.ToUtc(request.BatchTo.Value).Date;
-            }
             // Months from joining take the place of the fixed end date an older plan may have
-            if (request.AccessMonths.HasValue || request.RemoveExpireAt == true)
+            if (request.AccessMonths.HasValue)
             {
+                EnsureValidAccessMonths(request.AccessMonths);
                 plan.AccessMonths = request.AccessMonths;
                 plan.ExpireAt = null;
             }
-            EnsureValidDates(plan);
 
             ValidatePlanImage(request.Image);
             ValidatePlanFile(request.File);
@@ -406,12 +368,9 @@ namespace LearningBackendAPI.Services
                 // Already verified: nothing to pay again, and a late upload never takes access away
                 throw new InvalidOperationException(payment.IsExpired ? Constants.Messages.SyllabusAccessEnded : "Payment is already verified for this plan");
             }
-            // The first payment joins the plan, so it must fall in the admission period. A student who already joined can still pay
-            // the balance or send a rejected payment again, until the plan expires
-            var problem = payment == null ? AdmissionProblem(plan) : plan.IsExpired ? Constants.Messages.SyllabusPlanExpired : null;
-            if (problem != null)
+            if (plan.IsExpired)
             {
-                throw new InvalidOperationException(problem);
+                throw new InvalidOperationException(Constants.Messages.SyllabusPlanExpired);
             }
             // The fee is fixed once the first payment is in (a later plan price change doesn't move the goalposts)
             if (payment != null && payment.Payments.Count > 0 && payment.Amount > 0 && payment.Amount - payment.PaidAmount <= 0)
@@ -727,6 +686,7 @@ namespace LearningBackendAPI.Services
             PaymentScreenshot = payment.PaymentScreenshot,
             PaymentStatus = payment.PaymentStatus,
             VerifiedAt = payment.VerifiedAt,
+            JoinedAt = payment.JoinedAt,
             ExpireAt = payment.ExpireAt,
             IsExpired = payment.IsExpired,
             CreatedAt = payment.CreatedAt

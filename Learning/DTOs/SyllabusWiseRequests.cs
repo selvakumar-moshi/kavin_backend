@@ -18,13 +18,8 @@ namespace LearningBackendAPI.DTOs
         public IFormFile? File { get; set; }
         // Update only: true removes the current file (ignored when a new File is sent)
         public bool? RemoveFile { get; set; }
-        // Admission period (calendar days, both included): students can join only in it. Required on create
-        public DateTime? BatchFrom { get; set; }
-        public DateTime? BatchTo { get; set; }
-        // Optional: how many months each student can use the plan, counted from the day they join (e.g. 3 or 6). Left out = no end
+        // How many months each student can use the plan, counted from their own joining date (e.g. 3 or 6). Required on create
         public int? AccessMonths { get; set; }
-        // Update only: true clears AccessMonths, and the fixed end date of an older plan (ignored when AccessMonths is sent)
-        public bool? RemoveExpireAt { get; set; }
         // Create only: true pushes "new syllabus wise plan" to every student. Left out means no push
         public bool? SendPush { get; set; }
     }
@@ -85,6 +80,8 @@ namespace LearningBackendAPI.DTOs
         public string? PaymentScreenshot { get; set; }
         public string PaymentStatus { get; set; } = string.Empty;
         public DateTime? VerifiedAt { get; set; }
+        // The student's joining date: when the payment was verified (empty until then)
+        public DateTime? JoinedAt { get; set; }
         // When this student's access ends (empty = not verified yet, or it never ends), and whether it has
         public DateTime? ExpireAt { get; set; }
         public bool IsExpired { get; set; }
