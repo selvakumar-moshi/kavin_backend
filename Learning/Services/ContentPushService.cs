@@ -270,9 +270,8 @@ namespace LearningBackendAPI.Services
             {
                 // Same rule as the student's access: a purchase with no folder covers everything; otherwise it covers its folder /
                 // sub folder and everything below, i.e. the purchased id is somewhere on this item's folder chain
-                ids.UnionWith((await _syllabusWiseRepository.GetPaymentsAsync())
-                    .Where(p => p.PaymentStatus == Constants.PaymentStatuses.Verified
-                        && (string.IsNullOrWhiteSpace(p.FolderId) || folderChainIds.Contains(p.FolderId)))
+                ids.UnionWith((await _syllabusWiseRepository.GetVerifiedPaymentsAsync())
+                    .Where(p => string.IsNullOrWhiteSpace(p.FolderId) || folderChainIds.Contains(p.FolderId))
                     .Select(p => p.UserId));
             }
             return ids.Where(id => !string.IsNullOrWhiteSpace(id)).ToList();

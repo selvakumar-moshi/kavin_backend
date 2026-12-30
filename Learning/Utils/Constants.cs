@@ -49,6 +49,10 @@
             public const string BatchDateRangeInvalid = "Batch start date must be before or equal to the end date";
             public const string BatchCourseMismatch = "Selected batch does not belong to the selected course";
             public const string BatchExpired = "Selected batch has already ended";
+            public const string SyllabusPlanExpired = "This syllabus wise course has expired";
+            public const string SyllabusAccessEnded = "Your access to this syllabus wise course has ended - please contact the admin to renew it";
+            public const string SyllabusAdmissionNotStarted = "Admission for this syllabus wise course has not started yet";
+            public const string SyllabusAdmissionClosed = "Admission for this syllabus wise course is closed";
             public const string EnrollmentDropped = "Your enrollment for this batch was dropped - please contact the admin to rejoin";
             public const string BatchAlreadyEnrolled = "You are already enrolled in this batch";
             public const string NotificationNotFound = "Notification not found";

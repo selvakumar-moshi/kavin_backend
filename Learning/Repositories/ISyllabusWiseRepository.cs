@@ -15,7 +15,9 @@ namespace LearningBackendAPI.Repositories
         Task<SyllabusWisePayment?> GetPaymentAsync(string userId, string planId);
         Task<SyllabusWisePayment> CreatePaymentAsync(SyllabusWisePayment payment);
         Task UpdatePaymentAsync(SyllabusWisePayment payment);
-        Task<List<SyllabusWisePayment>> GetVerifiedPaymentsAsync(string userId);
+        // Every payment comes with its ExpireAt filled in.
+        // Verified payments that still give access: those whose access ended are left out. No userId = every student
+        Task<List<SyllabusWisePayment>> GetVerifiedPaymentsAsync(string? userId = null);
         Task<SyllabusWisePayment?> GetPaymentByTransactionReferenceAsync(string transactionReference);
     }
 }

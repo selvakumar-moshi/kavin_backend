@@ -30,13 +30,15 @@ namespace LearningBackendAPI.Controllers
         }
 
         private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        private bool IsAdmin => User.FindFirstValue(ClaimTypes.Role) == Constants.Roles.Admin;
 
-        /// <summary>Every plan - students use it to show what they are paying for, and get isNew on each plan.</summary>
+        /// <summary>Every plan, with batchFrom / batchTo (admission period), accessMonths (how long each student can use it from the day they join) and isAdmissionOpen. Students use it to show
+        /// what they are paying for: they get isNew on each plan, expireAt = the end of their own access once they joined, and no plan whose access has ended.</summary>
         [HttpGet]
         public Task<IActionResult> GetPlans() => HandleAsync(async () =>
         {
-            var plans = await _service.GetPlansAsync();
-            if (User.FindFirstValue(ClaimTypes.Role) != Constants.Roles.Admin)
+            var plans = await _service.GetPlansAsync(IsAdmin ? null : CurrentUserId);
+            if (!IsAdmin)
             {
                 await _contentViewService.ApplyIsNewAsync(CurrentUserId, Constants.ContentTypes.SyllabusPlan, plans,
                     p => p.Id, p => p.CreatedAt, (p, isNew) => p.IsNew = isNew);
@@ -46,9 +48,9 @@ namespace LearningBackendAPI.Controllers
 
         [HttpGet("{id}")]
         public Task<IActionResult> GetPlan(string id) => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.GetPlanAsync(id), "Plan retrieved successfully")));
+            Ok(_responseHelper.Success(await _service.GetPlanAsync(id, IsAdmin ? null : CurrentUserId), "Plan retrieved successfully")));
 
-        /// <summary>Form data: title, description?, amount, folderId?, image?, file?, sendPush? (true pushes the new plan to every student;
+        /// <summary>Form data: title, description?, amount, batchFrom, batchTo, accessMonths? (e.g. 3: each student's access ends 3 months after they join), folderId?, image?, file?, sendPush? (true pushes the new plan to every student;
         /// the response shows sendPush, pushStatus and pushMessage) (Admin only)</summary>
         [HttpPost]
         [Authorize(Roles = Constants.Roles.Admin)]
@@ -58,7 +60,7 @@ namespace LearningBackendAPI.Controllers
         public Task<IActionResult> CreatePlan([FromForm] SyllabusWisePlanRequest request) => HandleAsync(async () =>
             Ok(_responseHelper.Success(await _service.CreatePlanAsync(request), "Plan created successfully")));
 
-        /// <summary>Form data: title?, description?, amount?, folderId?, image?, removeImage?, file? (PDF, max 20 MB), removeFile? -
+        /// <summary>Form data: title?, description?, amount?, batchFrom?, batchTo?, accessMonths?, removeExpireAt? (no end any more), folderId?, image?, removeImage?, file? (PDF, max 20 MB), removeFile? -
         /// only what is sent changes (Admin only)</summary>
         [HttpPut("{id}")]
         [Authorize(Roles = Constants.Roles.Admin)]
@@ -78,7 +80,7 @@ namespace LearningBackendAPI.Controllers
 
         /// <summary>
         /// The signed-in student uploads the screenshot of their payment (multipart/form-data: file, planId?, paymentMethod?,
-        /// transactionReference?, amount, transactionDate?). The student can pay in parts: each screenshot adds a payment, and the admin can only verify once they add up to the plan fee (paidAmount / pendingAmount / paymentState / paymentMessage in the response). The payment is created as Pending and the related syllabus materials stay locked until the
+        /// transactionReference?, amount, transactionDate?). The first payment is taken only between the plan's batchFrom and batchTo, and none once the student's access has ended. The student can pay in parts: each screenshot adds a payment, and the admin can only verify once they add up to the plan fee (paidAmount / pendingAmount / paymentState / paymentMessage in the response). The payment is created as Pending and the related syllabus materials stay locked until the
         /// admin sets it to Verified. If it was Rejected, upload a new screenshot to resubmit it (back to Pending). A Verified
         /// payment can't be resubmitted. planId can be left out while there is only one plan.
         /// </summary>
@@ -90,10 +92,10 @@ namespace LearningBackendAPI.Controllers
             return Ok(_responseHelper.Success(payment, payment.PaymentMessage));
         });
 
-        /// <summary>The signed-in student's own payments, with their status (Pending / Verified / Rejected) and screenshot.</summary>
+        /// <summary>The signed-in student's own payments, with their status (Pending / Verified / Rejected) and screenshot. Verified ones have expireAt, the end of the student's access; those whose access has ended are left out.</summary>
         [HttpGet("payments/my")]
         public Task<IActionResult> GetMyPayments() => HandleAsync(async () =>
-            Ok(_responseHelper.Success(await _service.GetPaymentsAsync(CurrentUserId), "Payments retrieved successfully")));
+            Ok(_responseHelper.Success(await _service.GetMyPaymentsAsync(CurrentUserId), "Payments retrieved successfully")));
 
         /// <summary>Payments of every student, newest first; ?userId= narrows it to one student (Admin only).</summary>
         [HttpGet("payments")]

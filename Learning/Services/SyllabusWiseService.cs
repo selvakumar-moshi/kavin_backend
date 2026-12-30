@@ -14,7 +14,10 @@ namespace LearningBackendAPI.Services
         private readonly IEnrollmentRepository _enrollmentRepository;
         private readonly IExcelExportService _excelExportService;
         private readonly IPushNotifier _pushNotifier;
+        // The institute's time zone (LiveClass:TimeZone): the admission days start and end in it
+        private readonly TimeZoneInfo _timeZone;
 
+        private const int MaxAccessMonths = 120;
         private const long MaxScreenshotSizeInBytes = 5 * 1024 * 1024; // 5 MB
         // Kept apart from the course payment screenshots (coaching/payment) so the two never overwrite each other
         private const string PaymentFolder = "coaching/payment/syllabus";
@@ -26,8 +29,10 @@ namespace LearningBackendAPI.Services
             IFileStorageService fileStorageService,
             IEnrollmentRepository enrollmentRepository,
             IExcelExportService excelExportService,
-            IPushNotifier pushNotifier)
+            IPushNotifier pushNotifier,
+            IConfiguration configuration)
         {
+            _timeZone = ScheduleHelper.ResolveTimeZone(configuration["LiveClass:TimeZone"]);
             _pushNotifier = pushNotifier;
             _excelExportService = excelExportService;
             _enrollmentRepository = enrollmentRepository;
@@ -39,26 +44,74 @@ namespace LearningBackendAPI.Services
 
         // ---------- Plans (admin) ----------
 
-        public async Task<List<SyllabusWisePlan>> GetPlansAsync()
+        public async Task<List<SyllabusWisePlan>> GetPlansAsync(string? studentId = null)
         {
             var plans = await _repository.GetPlansAsync();
+            if (studentId != null)
+            {
+                var payments = (await _repository.GetPaymentsAsync(studentId)).ToLookup(p => p.PlanId);
+                plans = plans.Where(p => IsOpenFor(p, payments[p.Id].FirstOrDefault())).ToList();
+            }
             var names = await _folderService.GetNodeNamesAsync(plans.Select(p => p.FolderId));
             foreach (var plan in plans)
             {
                 plan.FolderName = plan.FolderId != null && names.TryGetValue(plan.FolderId, out var name) ? name : null;
+                plan.IsAdmissionOpen = AdmissionProblem(plan) == null;
             }
             return plans;
         }
 
-        public async Task<SyllabusWisePlan> GetPlanAsync(string id)
+        // Whether the student may still see the plan. One they joined shows the end of their own access.
+        private static bool IsOpenFor(SyllabusWisePlan plan, SyllabusWisePayment? payment)
         {
-            var plan = await _repository.GetPlanByIdAsync(id) ?? throw new KeyNotFoundException("Syllabus wise plan not found");
-            await FillFolderNameAsync(plan);
+            if (payment?.ExpireAt != null)
+            {
+                plan.ExpireAt = payment.ExpireAt;
+            }
+            return !plan.IsExpired;
+        }
+
+        public async Task<SyllabusWisePlan> GetPlanAsync(string id, string? studentId = null)
+        {
+            var plan = await _repository.GetPlanByIdAsync(id);
+            if (plan == null || (studentId != null && !IsOpenFor(plan, await _repository.GetPaymentAsync(studentId, id))))
+            {
+                throw new KeyNotFoundException("Syllabus wise plan not found");
+            }
+            await FillDetailsAsync(plan);
             return plan;
         }
 
-        private async Task FillFolderNameAsync(SyllabusWisePlan plan)
+        // Why a student can't join the plan today; null = they can
+        private string? AdmissionProblem(SyllabusWisePlan plan)
         {
+            var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _timeZone).Date;
+            return plan.IsExpired ? Constants.Messages.SyllabusPlanExpired
+                : plan.BatchFrom?.Date > today ? Constants.Messages.SyllabusAdmissionNotStarted
+                : plan.BatchTo?.Date < today ? Constants.Messages.SyllabusAdmissionClosed
+                : null;
+        }
+
+        // The dates follow the same rules as a batch
+        private static void EnsureValidDates(SyllabusWisePlan plan)
+        {
+            if (plan.AccessMonths is < 1 or > MaxAccessMonths)
+            {
+                throw new InvalidOperationException($"Access duration must be from 1 to {MaxAccessMonths} months");
+            }
+            if (plan.BatchFrom > plan.BatchTo)
+            {
+                throw new InvalidOperationException(Constants.Messages.BatchDateRangeInvalid);
+            }
+            if (plan.BatchFrom.HasValue)
+            {
+                BatchService.EnsureValidExpireAt(plan.ExpireAt, plan.BatchFrom.Value);
+            }
+        }
+
+        private async Task FillDetailsAsync(SyllabusWisePlan plan)
+        {
+            plan.IsAdmissionOpen = AdmissionProblem(plan) == null;
             var names = await _folderService.GetNodeNamesAsync(new[] { plan.FolderId });
             plan.FolderName = plan.FolderId != null && names.TryGetValue(plan.FolderId, out var name) ? name : null;
         }
@@ -88,6 +141,10 @@ namespace LearningBackendAPI.Services
             {
                 throw new InvalidOperationException("Amount is required and can't be negative");
             }
+            if (request.BatchFrom == null || request.BatchTo == null)
+            {
+                throw new InvalidOperationException("Batch start and end dates are required");
+            }
 
             var folderId = await ResolveFolderIdAsync(request.FolderId);
             ValidatePlanImage(request.Image);
@@ -97,8 +154,12 @@ namespace LearningBackendAPI.Services
                 Title = request.Title.Trim(),
                 Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 Amount = request.Amount.Value,
-                FolderId = folderId
+                FolderId = folderId,
+                BatchFrom = BatchService.ToUtc(request.BatchFrom.Value).Date,
+                BatchTo = BatchService.ToUtc(request.BatchTo.Value).Date,
+                AccessMonths = request.AccessMonths
             };
+            EnsureValidDates(newPlan);
             if (request.Image != null)
             {
                 (newPlan.ImageUrl, newPlan.ImageKey) = await UploadPlanImageAsync(request.Image);
@@ -127,7 +188,7 @@ namespace LearningBackendAPI.Services
                 await DeleteFileQuietlyAsync(newPlan.FileKey);
                 throw;
             }
-            await FillFolderNameAsync(plan);
+            await FillDetailsAsync(plan);
 
             plan.SendPush = request.SendPush == true;
             plan.PushStatus = Constants.PushStatuses.None;
@@ -176,6 +237,21 @@ namespace LearningBackendAPI.Services
             {
                 plan.FolderId = await ResolveFolderIdAsync(request.FolderId);
             }
+            if (request.BatchFrom.HasValue)
+            {
+                plan.BatchFrom = BatchService.ToUtc(request.BatchFrom.Value).Date;
+            }
+            if (request.BatchTo.HasValue)
+            {
+                plan.BatchTo = BatchService.ToUtc(request.BatchTo.Value).Date;
+            }
+            // Months from joining take the place of the fixed end date an older plan may have
+            if (request.AccessMonths.HasValue || request.RemoveExpireAt == true)
+            {
+                plan.AccessMonths = request.AccessMonths;
+                plan.ExpireAt = null;
+            }
+            EnsureValidDates(plan);
 
             ValidatePlanImage(request.Image);
             ValidatePlanFile(request.File);
@@ -230,7 +306,7 @@ namespace LearningBackendAPI.Services
             // The old files go only once the plan no longer points at them
             if (imageChanged) await DeleteFileQuietlyAsync(oldImageKey);
             if (fileChanged) await DeleteFileQuietlyAsync(oldFileKey);
-            await FillFolderNameAsync(plan);
+            await FillDetailsAsync(plan);
             return plan;
         }
 
@@ -328,7 +404,14 @@ namespace LearningBackendAPI.Services
             if (payment?.PaymentStatus == Constants.PaymentStatuses.Verified)
             {
                 // Already verified: nothing to pay again, and a late upload never takes access away
-                throw new InvalidOperationException("Payment is already verified for this plan");
+                throw new InvalidOperationException(payment.IsExpired ? Constants.Messages.SyllabusAccessEnded : "Payment is already verified for this plan");
+            }
+            // The first payment joins the plan, so it must fall in the admission period. A student who already joined can still pay
+            // the balance or send a rejected payment again, until the plan expires
+            var problem = payment == null ? AdmissionProblem(plan) : plan.IsExpired ? Constants.Messages.SyllabusPlanExpired : null;
+            if (problem != null)
+            {
+                throw new InvalidOperationException(problem);
             }
             // The fee is fixed once the first payment is in (a later plan price change doesn't move the goalposts)
             if (payment != null && payment.Payments.Count > 0 && payment.Amount > 0 && payment.Amount - payment.PaidAmount <= 0)
@@ -390,10 +473,11 @@ namespace LearningBackendAPI.Services
             payment ??= new SyllabusWisePayment { UserId = userId, PlanId = plan.Id };
             if (payment.Payments.Count == 0)
             {
-                // The plan's current title, amount and folder are copied now, so later plan edits don't rewrite what was paid
+                // The plan's current title, amount, folder and access months are copied now, so later plan edits don't rewrite what was paid
                 payment.PlanTitle = plan.Title;
                 payment.Amount = plan.Amount;
                 payment.FolderId = plan.FolderId;
+                payment.AccessMonths = plan.AccessMonths;
             }
             var uploadedAt = DateTime.UtcNow;
             payment.Payments.Add(new EnrollmentPayment
@@ -452,6 +536,9 @@ namespace LearningBackendAPI.Services
 
         public async Task<List<SyllabusWisePaymentDto>> GetPaymentsAsync(string? userId)
             => (await _repository.GetPaymentsAsync(userId)).Select(ToDto).ToList();
+
+        public async Task<List<SyllabusWisePaymentDto>> GetMyPaymentsAsync(string userId)
+            => (await _repository.GetPaymentsAsync(userId)).Where(p => !p.IsExpired).Select(ToDto).ToList();
 
         public async Task<SyllabusWisePaymentDto> UpdateRefundAsync(string id, RefundStatusRequest request, string? adminUserId)
         {
@@ -552,7 +639,8 @@ namespace LearningBackendAPI.Services
             var previousStatus = payment.PaymentStatus;
             payment.PaymentStatus = status;
             var verified = payment.PaymentStatus == Constants.PaymentStatuses.Verified;
-            payment.VerifiedAt = verified ? DateTime.UtcNow : null;
+            // The access starts here: verifying a payment that already is must not start it again
+            payment.VerifiedAt = !verified ? null : previousStatus == status ? payment.VerifiedAt ?? DateTime.UtcNow : DateTime.UtcNow;
             payment.VerifiedByAdminId = verified ? adminUserId : null;
             await _repository.UpdatePaymentAsync(payment);
 
@@ -601,7 +689,7 @@ namespace LearningBackendAPI.Services
                     ?? throw new InvalidOperationException("Syllabus wise plan not found");
             }
 
-            var plans = await _repository.GetPlansAsync();
+            var plans = (await _repository.GetPlansAsync()).Where(p => !p.IsExpired).ToList();
             return plans.Count switch
             {
                 0 => throw new InvalidOperationException("No syllabus wise plan exists yet"),
@@ -639,6 +727,8 @@ namespace LearningBackendAPI.Services
             PaymentScreenshot = payment.PaymentScreenshot,
             PaymentStatus = payment.PaymentStatus,
             VerifiedAt = payment.VerifiedAt,
+            ExpireAt = payment.ExpireAt,
+            IsExpired = payment.IsExpired,
             CreatedAt = payment.CreatedAt
         };
     }

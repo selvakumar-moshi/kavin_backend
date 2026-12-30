@@ -230,9 +230,8 @@ namespace LearningBackendAPI.Services
 
                 case Constants.NotificationAudiences.SyllabusPaid:
                     // One syllabus: its buyers; no syllabus: anyone who bought any syllabus
-                    return (await _syllabusWiseRepository.GetPaymentsAsync())
-                        .Where(p => p.PaymentStatus == Constants.PaymentStatuses.Verified
-                            && (notification.SyllabusId == null || p.PlanId == notification.SyllabusId))
+                    return (await _syllabusWiseRepository.GetVerifiedPaymentsAsync())
+                        .Where(p => notification.SyllabusId == null || p.PlanId == notification.SyllabusId)
                         .Select(p => p.UserId).Distinct().ToList();
 
                 default:

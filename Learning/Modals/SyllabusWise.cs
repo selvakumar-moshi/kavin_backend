@@ -49,6 +49,29 @@ namespace LearningBackendAPI.Models
         [System.Text.Json.Serialization.JsonIgnore]
         public string? FileKey { get; set; }
 
+        // Admission period (calendar days, both included): only then can a student join. Plans saved before these existed have none and stay open
+        [BsonElement("batchFrom")]
+        public DateTime? BatchFrom { get; set; }
+
+        [BsonElement("batchTo")]
+        public DateTime? BatchTo { get; set; }
+
+        // How many months a student can use the plan, counted from the day they join. Without it their access never ends
+        [BsonElement("accessMonths")]
+        public int? AccessMonths { get; set; }
+
+        // Saved only on plans from before accessMonths existed: one fixed end for every student, until the admin sets accessMonths.
+        // For a student who joined, it is filled on read with the end of their own access.
+        [BsonElement("expireAt")]
+        public DateTime? ExpireAt { get; set; }
+
+        [BsonIgnore]
+        public bool IsExpired => ExpireAt.HasValue && DateTime.UtcNow >= ExpireAt.Value;
+
+        // Filled on read (not stored): whether a student can join today, in the institute's time zone
+        [BsonIgnore]
+        public bool IsAdmissionOpen { get; set; }
+
         [BsonElement("createdAt")]
         public DateTime CreatedAt { get; set; }
 
@@ -182,6 +205,33 @@ namespace LearningBackendAPI.Models
             _ when PendingAmount > 0 => $"Your payment is under review and waiting for verification. \u20b9{PendingAmount:0.##} is still pending - you can pay the remaining balance now.",
             _ => "Your payment is under review and waiting for verification."
         };
+
+        // The plan's accessMonths when the student joined, so a later change of the plan doesn't shorten what they paid for
+        [BsonElement("accessMonths")]
+        public int? AccessMonths { get; set; }
+
+        // Filled on read (not stored): when this student's access ends (UTC). Empty until the payment is verified, and when it never ends
+        [BsonIgnore]
+        public DateTime? ExpireAt { get; set; }
+
+        [BsonIgnore]
+        public bool IsExpired => ExpireAt.HasValue && DateTime.UtcNow >= ExpireAt.Value;
+
+        // The student joins when the payment is verified (nothing is open before that): the same day and time, months later, on the
+        // institute's calendar. A payment without its own months (joined before they existed) uses those of the plan.
+        public DateTime? AccessEnd(int? planMonths, DateTime? planExpireAt, TimeZoneInfo zone)
+        {
+            if ((AccessMonths ?? planMonths) is not int months)
+            {
+                return planExpireAt;
+            }
+            if (PaymentStatus != LearningBackendAPI.Utils.Constants.PaymentStatuses.Verified)
+            {
+                return null;
+            }
+            var joined = DateTime.SpecifyKind(VerifiedAt ?? CreatedAt, DateTimeKind.Utc);
+            return TimeZoneInfo.ConvertTimeToUtc(TimeZoneInfo.ConvertTimeFromUtc(joined, zone).AddMonths(months), zone);
+        }
 
         [BsonElement("paymentStatus")]
         public string PaymentStatus { get; set; } = string.Empty;

@@ -409,6 +409,10 @@ namespace LearningBackendAPI.Services
                 }
                 var plan = await _syllabusWiseRepository.GetPlanByIdAsync(item.PlanId.Trim())
                     ?? throw new InvalidOperationException($"Syllabus wise plan {item.PlanId} not found");
+                if (plan.IsExpired)
+                {
+                    throw new InvalidOperationException(Constants.Messages.SyllabusPlanExpired);
+                }
                 // The same plan twice: the last entry decides
                 result.RemoveAll(r => r.Item1.Id == plan.Id);
                 result.Add((plan, item.PaymentRequired));
@@ -424,7 +428,8 @@ namespace LearningBackendAPI.Services
             var existing = await _syllabusWiseRepository.GetPaymentAsync(userId, plan.Id);
             if (existing != null)
             {
-                if (granted && existing.PaymentStatus != Constants.PaymentStatuses.Verified)
+                // Granting it again after the access ended starts a new period from today
+                if (granted && (existing.PaymentStatus != Constants.PaymentStatuses.Verified || existing.IsExpired))
                 {
                     existing.PaymentStatus = Constants.PaymentStatuses.Verified;
                     existing.VerifiedAt = DateTime.UtcNow;
@@ -443,6 +448,7 @@ namespace LearningBackendAPI.Services
                 PlanTitle = plan.Title,
                 Amount = plan.Amount,
                 FolderId = plan.FolderId,
+                AccessMonths = plan.AccessMonths,
                 PaymentMethod = granted ? "Admin" : null,
                 PaymentStatus = granted ? Constants.PaymentStatuses.Verified : Constants.PaymentStatuses.Pending,
                 VerifiedAt = granted ? DateTime.UtcNow : null,
